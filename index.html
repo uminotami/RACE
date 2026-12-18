@@ -927,6 +927,7 @@
 
       areaShiftSeries: [],
       drag: { active: false, type: null, id: null, lastX: 0, lastY: 0 },
+      pinch: { active: false, lastDist: 0, lastMidX: 0, lastMidY: 0 },
       graphDragging: false
     };
 
@@ -2187,7 +2188,29 @@
       return { x: clientX - rect.left, y: clientY - rect.top };
     }
 
+    function getTouchPinchInfo(touches, canvas) {
+      const rect = canvas.getBoundingClientRect();
+      const x1 = touches[0].clientX - rect.left;
+      const y1 = touches[0].clientY - rect.top;
+      const x2 = touches[1].clientX - rect.left;
+      const y2 = touches[1].clientY - rect.top;
+      return {
+        dist: Math.hypot(x2 - x1, y2 - y1),
+        midX: (x1 + x2) / 2,
+        midY: (y1 + y2) / 2
+      };
+    }
+
     function onMapDown(e) {
+      // 2本指タッチ時はピンチズームモードへ移行
+      if (e.touches && e.touches.length === 2) {
+        if (e.cancelable) e.preventDefault();
+        const info = getTouchPinchInfo(e.touches, seaCanvas);
+        state.drag.active = false;
+        state.pinch = { active: true, lastDist: info.dist, lastMidX: info.midX, lastMidY: info.midY };
+        return;
+      }
+
       const p = getPointerPos(e, seaCanvas);
       // 1. コーチ艇ヒット判定
       const sCoach = worldToScreen(state.coachBoat.x, state.coachBoat.y);
@@ -2210,6 +2233,30 @@
     }
 
     function onMapMove(e) {
+      // 2本指ピンチ拡大・縮小 ＆ 2本指パン
+      if (e.touches && e.touches.length === 2) {
+        if (e.cancelable) e.preventDefault();
+        const info = getTouchPinchInfo(e.touches, seaCanvas);
+        if (!state.pinch.active || state.pinch.lastDist < 1) {
+          state.drag.active = false;
+          state.pinch = { active: true, lastDist: info.dist, lastMidX: info.midX, lastMidY: info.midY };
+          return;
+        }
+        // ズーム前の2本指中点が指すワールド座標を基準に、中点固定で拡大・縮小
+        const worldAtMid = screenToWorld(state.pinch.lastMidX, state.pinch.lastMidY);
+        const factor = info.dist / state.pinch.lastDist;
+        const newScale = Math.max(0.35, Math.min(3.5, state.camera.scale * factor));
+        state.camera.scale = newScale;
+        state.camera.x = worldAtMid.x - (info.midX - mapW / 2) / newScale;
+        state.camera.y = worldAtMid.y + (info.midY - mapH / 2) / newScale;
+
+        state.pinch.lastDist = info.dist;
+        state.pinch.lastMidX = info.midX;
+        state.pinch.lastMidY = info.midY;
+        renderMap();
+        return;
+      }
+
       if (!state.drag.active) return;
       if (e.cancelable) e.preventDefault();
       const p = getPointerPos(e, seaCanvas);
@@ -2241,7 +2288,12 @@
       renderMap();
     }
 
-    function onMapUp() {
+    function onMapUp(e) {
+      if (state.pinch.active) {
+        if (!e || !e.touches || e.touches.length < 2) {
+          state.pinch.active = false;
+        }
+      }
       if (state.drag.active && state.drag.type === 'mark') {
         const m = state.marks[state.drag.id];
         if (m) {
@@ -2267,15 +2319,22 @@
     seaCanvas.addEventListener('touchstart', onMapDown, { passive: false });
     window.addEventListener('touchmove', onMapMove, { passive: false });
     window.addEventListener('touchend', onMapUp);
+    window.addEventListener('touchcancel', onMapUp);
     seaCanvas.addEventListener('wheel', onMapWheel, { passive: false });
+    // iOS Safari特有のページ全体ピンチをCanvas上で抑止
+    seaCanvas.addEventListener('gesturestart', (e) => e.preventDefault());
+    seaCanvas.addEventListener('gesturechange', (e) => e.preventDefault());
 
-    // シフトグラフクリック＆ドラッグで時刻移動（マウス＆タッチ両対応）
+    // シフトグラフ上のクリック／ドラッグ／タッチで時刻ジャンプ
     function jumpTimeFromGraph(e) {
-      if (e.cancelable) e.preventDefault();
-      const p = getPointerPos(e, shiftCanvas);
+      if (!graphW) return;
+      const rect = shiftCanvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const x = clientX - rect.left;
       const padL = 34, padR = 12;
       const w = graphW - padL - padR;
-      const ratio = Math.max(0, Math.min(1, (p.x - padL) / w));
+      if (w <= 0) return;
+      const ratio = Math.max(0, Math.min(1, (x - padL) / w));
       state.currentTime = START_T + ratio * (END_T - START_T);
       syncTimeUI();
       renderMap();
@@ -2284,45 +2343,64 @@
       updateTelemetryCards();
     }
 
-    shiftCanvas.addEventListener('mousedown', (e) => { state.graphDragging = true; jumpTimeFromGraph(e); });
-    window.addEventListener('mousemove', (e) => { if (state.graphDragging) jumpTimeFromGraph(e); });
-    window.addEventListener('mouseup', () => { state.graphDragging = false; });
-    shiftCanvas.addEventListener('touchstart', (e) => { state.graphDragging = true; jumpTimeFromGraph(e); }, { passive: false });
-    window.addEventListener('touchmove', (e) => { if (state.graphDragging) jumpTimeFromGraph(e); }, { passive: false });
-    window.addEventListener('touchend', () => { state.graphDragging = false; });
+    shiftCanvas.addEventListener('mousedown', (e) => {
+      state.graphDragging = true;
+      jumpTimeFromGraph(e);
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (state.graphDragging) jumpTimeFromGraph(e);
+    });
+    window.addEventListener('mouseup', () => {
+      state.graphDragging = false;
+    });
+    shiftCanvas.addEventListener('touchstart', (e) => {
+      if (e.cancelable) e.preventDefault();
+      state.graphDragging = true;
+      jumpTimeFromGraph(e);
+    }, { passive: false });
+    shiftCanvas.addEventListener('touchmove', (e) => {
+      if (!state.graphDragging) return;
+      if (e.cancelable) e.preventDefault();
+      jumpTimeFromGraph(e);
+    }, { passive: false });
+    window.addEventListener('touchend', () => {
+      state.graphDragging = false;
+    });
 
-    // サイドパネル表示／非表示切替
+    // サイドパネル開閉切替
     const sidebarEl = document.getElementById('sidebar');
     const backdropEl = document.getElementById('drawer-backdrop');
     const btnTogglePanel = document.getElementById('btn-toggle-panel');
     const btnTogglePanelText = document.getElementById('btn-toggle-panel-text');
+    const btnClosePanel = document.getElementById('btn-close-panel');
 
     function setPanelOpen(open) {
       state.isPanelOpen = open;
       sidebarEl.classList.toggle('closed', !open);
-      btnTogglePanel.classList.toggle('active', open);
-      btnTogglePanelText.textContent = open ? 'パネル閉じる' : 'パネル開く';
       const isMobile = window.innerWidth <= 768;
       backdropEl.classList.toggle('show', open && isMobile);
+      btnTogglePanel.classList.toggle('active', open);
+      btnTogglePanelText.textContent = open ? 'パネル閉じる' : 'パネル開く';
     }
 
     btnTogglePanel.addEventListener('click', () => setPanelOpen(!state.isPanelOpen));
-    document.getElementById('btn-close-panel').addEventListener('click', () => setPanelOpen(false));
+    btnClosePanel.addEventListener('click', () => setPanelOpen(false));
     backdropEl.addEventListener('click', () => setPanelOpen(false));
 
-    // 履歴メニュー開閉
+    // 履歴・LIVE切替メニュー開閉
+    const btnHistory = document.getElementById('btn-history');
     const historyMenuEl = document.getElementById('history-menu');
-    document.getElementById('btn-history').addEventListener('click', (e) => {
+    const btnCloseHistory = document.getElementById('btn-close-history');
+    const btnAddChapter = document.getElementById('btn-add-chapter');
+
+    btnHistory.addEventListener('click', (e) => {
       e.stopPropagation();
-      renderHistoryMenu();
       historyMenuEl.classList.toggle('open');
     });
-    document.getElementById('btn-close-history').addEventListener('click', () => {
-      historyMenuEl.classList.remove('open');
-    });
-    document.getElementById('btn-add-chapter').addEventListener('click', addRaceChapter);
+    btnCloseHistory.addEventListener('click', () => historyMenuEl.classList.remove('open'));
+    btnAddChapter.addEventListener('click', () => addRaceChapter());
     document.addEventListener('click', (e) => {
-      if (!historyMenuEl.contains(e.target) && e.target.id !== 'btn-history') {
+      if (historyMenuEl.classList.contains('open') && !historyMenuEl.contains(e.target) && !btnHistory.contains(e.target)) {
         historyMenuEl.classList.remove('open');
       }
     });
