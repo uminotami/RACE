@@ -2,7 +2,9 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Dinghy Coach GPS - 基準風軸 +/- 角度ヒートマップ解析</title>
   <style>
     :root {
@@ -31,12 +33,26 @@
       background-color: var(--bg-deep);
       color: var(--text-main);
       height: 100vh;
+      height: 100dvh;
       width: 100vw;
       display: flex;
       flex-direction: column;
       overflow: hidden;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
       user-select: none;
       -webkit-user-select: none;
+    }
+
+    /* 全画面マップモード（ヘッダー・シフトグラフを隠して海面を最大化） */
+    body.fullscreen-map header,
+    body.fullscreen-map .shift-graph-wrap {
+      display: none !important;
+    }
+    body.fullscreen-map .sidebar {
+      top: env(safe-area-inset-top);
     }
 
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
@@ -58,15 +74,15 @@
       z-index: 20;
     }
 
-    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .brand-icon {
       width: 30px; height: 30px; border-radius: 8px;
       background: rgba(56, 189, 248, 0.15);
       border: 1px solid rgba(56, 189, 248, 0.4);
       display: flex; align-items: center; justify-content: center;
-      color: var(--accent);
+      color: var(--accent); flex-shrink: 0;
     }
-    .brand-title { font-size: 14px; font-weight: 700; letter-spacing: 0.02em; line-height: 1.2; }
+    .brand-title { font-size: 14px; font-weight: 700; letter-spacing: 0.02em; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .brand-sub { font-size: 10px; color: var(--text-sub); }
 
     .header-metrics {
@@ -93,7 +109,7 @@
 
     .header-actions {
       display: flex; align-items: center; gap: 8px;
-      position: relative;
+      position: relative; flex-shrink: 0;
     }
     .history-btn {
       display: flex; align-items: center; gap: 6px;
@@ -505,13 +521,19 @@
     }
 
     @media (max-width: 768px) {
-      header { padding: 0 10px; }
+      header { padding: 0 8px; gap: 6px; height: 44px; }
+      .brand { gap: 6px; }
+      .brand-icon { width: 26px; height: 26px; }
+      .brand-title { font-size: 12.5px; }
       .brand-sub { display: none; }
+      .header-actions { gap: 5px; }
+      .history-btn { padding: 5px 7px; font-size: 10.5px; gap: 4px; }
+      .panel-toggle-btn { padding: 5px 8px; font-size: 10.5px; gap: 4px; }
       .sync-badge span:last-child { display: none; }
       .sync-badge { padding: 6px; }
 
       .sidebar {
-        position: fixed; top: 48px; right: 0; bottom: 0;
+        position: fixed; top: calc(44px + env(safe-area-inset-top)); right: 0; bottom: 0;
         width: 88vw; max-width: 350px; z-index: 40;
         border-left: 1px solid var(--border-light);
         box-shadow: -8px 0 28px rgba(0, 0, 0, 0.65);
@@ -648,12 +670,12 @@
           </div>
         </div>
       </div>
-
-      <!-- 左下：ズーム -->
+      <!-- 左下：ズーム ＆ 全画面 -->
       <div class="map-overlay-bl">
         <button id="btn-zoom-in" class="zoom-btn" title="拡大">＋</button>
         <button id="btn-zoom-out" class="zoom-btn" title="縮小">－</button>
-        <button id="btn-reset-view" class="zoom-btn" style="color: var(--accent);">全体表示</button>
+        <button id="btn-reset-view" class="zoom-btn" style="color: var(--accent);">全体</button>
+        <button id="btn-fullscreen" class="zoom-btn" title="海面を全画面表示">⛶ 全画面</button>
       </div>
 
       <div id="toast" class="toast">マークを更新しました</div>
@@ -867,6 +889,8 @@
     const END_T   = 660;   // T+11:00 (10艇がジャイブを交えて全レグ回航・フィニッシュするまで)
     const DT      = 0.5;   // 2Hz
     const KT_TO_MS = 0.514444;
+    const MIN_ZOOM = 0.35;
+    const MAX_ZOOM = 15.0; // 艇の動きや艇間距離を細かく確認できる高倍率ズーム上限
 
     const MARK_ORDER = ['RC', 'Pin', 'M1', 'M2', 'M3', '4S', '4P', 'FB', 'FP'];
 
@@ -892,6 +916,7 @@
 
     const state = {
       currentTime: -30,
+      raceEndT: END_T,       // 全艇フィニッシュ時刻に合わせて自動調整
       isPlaying: true,
       speed: 5,
       tailMode: '60s',       // '30s' | '60s' | 'all' (初期状態は60秒)
@@ -927,6 +952,12 @@
 
       camera: { x: 0, y: 195, scale: 1.0 },
       coachBoat: { x: 55, y: -28 },
+      finishCoachBoats: [
+        { id: 'C1', label: 'COACH 1', x: -78, y: 412 },
+        { id: 'C2', label: 'COACH 2', x: -96, y: 372 },
+        { id: 'C3', label: 'COACH 3', x:  78, y: 412 },
+        { id: 'C4', label: 'COACH 4', x:  96, y: 372 }
+      ],
       marks: JSON.parse(JSON.stringify(INITIAL_MARKS)),
 
       boats: [
@@ -1026,6 +1057,7 @@
         JPN3550: {
           startX:  90, startY: -39, gateChoice: '4P',
           upSog: 4.65, reachSog: 5.55, runSog: 5.25, finSog: 4.70, finX:   8, bearWin: [45, 57],
+          coachIdx: 2, gatherDx: -8, gatherDy: -9,
           leg1Tacks: [45, 105],
           leg2Wps: [{ x: -45, y: 280 }, { x: -88, y: 235 }],
           leg3Wps: [{ x: -45, y: 154 }, { x: 8, y: 118 }],
@@ -1034,6 +1066,7 @@
         JPN4102: {
           startX:  78, startY: -39, gateChoice: '4P',
           upSog: 4.60, reachSog: 5.48, runSog: 5.18, finSog: 4.65, finX:   4,
+          coachIdx: 2, gatherDx:  9, gatherDy: -7,
           leg1Tacks: [35, 92, 138],
           leg2Wps: [{ x: -55, y: 266 }, { x: -82, y: 228 }],
           leg3Wps: [], // 直線アプローチ艇
@@ -1042,6 +1075,7 @@
         SGP150:  {
           startX:  66, startY: -38, gateChoice: '4P',
           upSog: 4.58, reachSog: 5.45, runSog: 5.15, finSog: 4.60, finX:  10, luffWin: [50, 64],
+          coachIdx: 2, gatherDx:  0, gatherDy: 10,
           leg1Tacks: [55, 112],
           leg2Wps: [{ x: -42, y: 272 }, { x: -94, y: 242 }],
           leg3Wps: [{ x: -32, y: 156 }, { x: -12, y: 118 }],
@@ -1050,6 +1084,7 @@
         AUS772:  {
           startX:  54, startY: -40, gateChoice: '4S',
           upSog: 4.54, reachSog: 5.40, runSog: 5.10, finSog: 4.58, finX:  -4,
+          coachIdx: 0, gatherDx:  8, gatherDy: -9,
           leg1Tacks: [30, 85, 132],
           leg2Wps: [{ x: -62, y: 282 }, { x: -86, y: 230 }],
           leg3Wps: [], // 直線アプローチ艇
@@ -1058,6 +1093,7 @@
         JPN3446: {
           startX:  42, startY: -39, gateChoice: '4S',
           upSog: 4.52, reachSog: 5.38, runSog: 5.08, finSog: 4.55, finX:  -1, bearWin: [18, 28],
+          coachIdx: 0, gatherDx: -9, gatherDy: -7,
           leg1Tacks: [42, 98],
           leg2Wps: [{ x: -50, y: 262 }, { x: -92, y: 232 }],
           leg3Wps: [{ x: -48, y: 154 }, { x: -24, y: 116 }],
@@ -1066,6 +1102,7 @@
         JPN2981: {
           startX:  30, startY: -40, gateChoice: '4P',
           upSog: 4.48, reachSog: 5.34, runSog: 5.04, finSog: 4.52, finX:   2,
+          coachIdx: 3, gatherDx: -8, gatherDy:  8,
           leg1Tacks: [58, 116],
           leg2Wps: [{ x: -52, y: 284 }, { x: -98, y: 238 }],
           leg3Wps: [{ x: -36, y: 150 }, { x: 6, y: 114 }],
@@ -1074,6 +1111,7 @@
         KOR512:  {
           startX:  18, startY: -39, gateChoice: '4S',
           upSog: 4.46, reachSog: 5.32, runSog: 5.00, finSog: 4.50, finX:  -7, luffWin: [78, 90],
+          coachIdx: 1, gatherDx:  9, gatherDy:  8,
           leg1Tacks: [24, 82, 128],
           leg2Wps: [{ x: -44, y: 265 }, { x: -84, y: 226 }],
           leg3Wps: [], // 直線アプローチ艇
@@ -1082,6 +1120,7 @@
         THA93:   {
           startX:   6, startY: -40, gateChoice: '4S',
           upSog: 4.42, reachSog: 5.26, runSog: 4.96, finSog: 4.46, finX: -10,
+          coachIdx: 0, gatherDx:  0, gatherDy: 10,
           leg1Tacks: [18, 76],
           leg2Wps: [{ x: -58, y: 282 }, { x: -95, y: 230 }],
           leg3Wps: [{ x: -42, y: 156 }, { x: -14, y: 118 }],
@@ -1090,6 +1129,7 @@
         HKG804:  {
           startX:  -6, startY: -39, gateChoice: '4P',
           upSog: 4.38, reachSog: 5.22, runSog: 4.92, finSog: 4.42, finX:   7,
+          coachIdx: 3, gatherDx:  8, gatherDy: -8,
           leg1Tacks: [28, 88, 136],
           leg2Wps: [{ x: -38, y: 274 }, { x: -88, y: 240 }],
           leg3Wps: [], // 直線アプローチ艇
@@ -1098,12 +1138,15 @@
         NZL319:  {
           startX: -18, startY: -39, gateChoice: '4S',
           upSog: 4.36, reachSog: 5.20, runSog: 4.90, finSog: 4.40, finX:  -6,
+          coachIdx: 1, gatherDx: -8, gatherDy: -8,
           leg1Tacks: [20, 74, 124],
           leg2Wps: [{ x: -56, y: 262 }, { x: -100, y: 234 }],
           leg3Wps: [{ x: -62, y: 146 }, { x: -34, y: 110 }],
           leg4Tacks: [38, 98, 148]
         }
       };
+
+      let maxFinishTime = 0;
 
       state.boats.forEach(boat => {
         const cfg = configs[boat.id];
@@ -1357,16 +1400,29 @@
             if (y >= fb.y && x >= Math.min(fb.x, fp.x) && x <= Math.max(fb.x, fp.x)) {
               leg = 5;
               finishTime = t;
+              if (t > maxFinishTime) maxFinishTime = t;
             }
           } else if (leg === 5) {
-            // フィニッシュ後はラインの風上奥で減速
+            // フィニッシュ後：真風上へは進まず、左右4か所の待機コーチボートへベア／リーチングで減速しながら集結
             tack = 'R';
-            targetCog = 0;
-            targetSogBase = 1.4;
+            const cb = state.finishCoachBoats[cfg.coachIdx] || state.finishCoachBoats[0];
+            const gx = cb.x + cfg.gatherDx;
+            const gy = cb.y + cfg.gatherDy;
+            const distGather = Math.hypot(gx - x, gy - y);
+
+            if (distGather > 7) {
+              targetCog = bearingTo(x, y, gx, gy);
+              // コーチボートに近づくにつれて自然に減速
+              targetSogBase = Math.max(0.9, Math.min(3.1, 0.7 + distGather * 0.032));
+            } else {
+              // コーチボート横に到着後はセールを緩めてほぼ停船（風上斜め向きで待機）
+              targetCog = cb.x < 0 ? 315 : 45;
+              targetSogBase = 0.12;
+            }
           }
 
           let dCog = angleDiff(targetCog, curCog);
-          const maxTurn = (leg === 3.6 ? 82 : (leg === 1.5 || leg === 2.5 ? 52 : (leg >= 2 && leg < 4 ? 42 : 26))) * DT;
+          const maxTurn = (leg === 3.6 ? 82 : (leg === 1.5 || leg === 2.5 ? 52 : (leg === 5 ? 48 : (leg >= 2 && leg < 4 ? 42 : 26)))) * DT;
           curCog = normalizeDeg(curCog + Math.max(-maxTurn, Math.min(maxTurn, dCog)));
 
           const isTacking = (leg === 1 || leg === 4) && Math.abs(dCog) > 10;
@@ -1374,7 +1430,7 @@
           const targetSog = isTacking
             ? Math.max(2.6, targetSogBase - 1.0)
             : (isJibing ? Math.max(3.6, targetSogBase - 0.55) : targetSogBase);
-          curSog += (targetSog - curSog) * 0.28;
+          curSog += (targetSog - curSog) * (leg === 5 ? 0.14 : 0.28);
 
           track.push({
             t, x, y,
@@ -1396,6 +1452,11 @@
         }
         boat.track = track;
       });
+
+      // 最後の艇がフィニッシュした時刻（+3秒の余韻）でデモデータ終了時刻を設定
+      state.raceEndT = maxFinishTime > 0 ? Math.min(END_T, Math.ceil(maxFinishTime + 3)) : END_T;
+      const sliderEl = document.getElementById('time-slider');
+      if (sliderEl) sliderEl.max = String(state.raceEndT);
 
       recalculateAllAnalysis();
     }
@@ -1696,7 +1757,8 @@
     }
 
     function drawGrid() {
-      const step = 50; // 50mグリッド
+      // ズーム倍率に応じてグリッド間隔を 50m → 20m → 10m へ自動切替
+      const step = state.camera.scale >= 6.0 ? 10 : (state.camera.scale >= 2.5 ? 20 : 50);
       const tl = screenToWorld(0, 0);
       const br = screenToWorld(mapW, mapH);
       const startX = Math.floor(tl.x / step) * step;
@@ -1909,6 +1971,39 @@
     }
 
     function drawCoachBoat() {
+      // フィニッシュ待機エリアのコーチボート4艇を描画
+      state.finishCoachBoats.forEach(cb => {
+        const sc = worldToScreen(cb.x, cb.y);
+        seaCtx.save();
+        seaCtx.translate(sc.x, sc.y);
+        seaCtx.beginPath();
+        seaCtx.arc(0, 0, 11, 0, Math.PI * 2);
+        seaCtx.fillStyle = 'rgba(56, 189, 248, 0.10)';
+        seaCtx.fill();
+        seaCtx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+        seaCtx.lineWidth = 1;
+        seaCtx.stroke();
+
+        seaCtx.beginPath();
+        seaCtx.moveTo(0, -8);
+        seaCtx.lineTo(5, 4);
+        seaCtx.lineTo(3, 7);
+        seaCtx.lineTo(-3, 7);
+        seaCtx.lineTo(-5, 4);
+        seaCtx.closePath();
+        seaCtx.fillStyle = '#cbd5e1';
+        seaCtx.fill();
+        seaCtx.strokeStyle = '#0f172a';
+        seaCtx.lineWidth = 1.2;
+        seaCtx.stroke();
+
+        seaCtx.font = 'bold 9px sans-serif';
+        seaCtx.fillStyle = '#94a3b8';
+        seaCtx.textAlign = 'center';
+        seaCtx.fillText(cb.id, 0, 19);
+        seaCtx.restore();
+      });
+
       const s = worldToScreen(state.coachBoat.x, state.coachBoat.y);
       seaCtx.save();
       seaCtx.translate(s.x, s.y);
@@ -2087,11 +2182,22 @@
     }
 
     function drawScaleBar() {
-      const px = 100 * state.camera.scale;
-      const x = mapW - 20 - px;
-      const y = mapH - 18;
+      // ズーム倍率に応じて見やすいスケール幅（5m〜100m）を自動選択
+      const candidates = [5, 10, 20, 50, 100, 200];
+      let meters = 100;
+      for (const m of candidates) {
+        const pxTest = m * state.camera.scale;
+        if (pxTest >= 55 && pxTest <= 150) {
+          meters = m;
+          break;
+        }
+        if (pxTest < 55) meters = m;
+      }
+      const px = meters * state.camera.scale;
+      const x = mapW - 16 - px;
+      const y = mapH - 16;
       seaCtx.save();
-      seaCtx.strokeStyle = 'rgba(241, 245, 249, 0.65)';
+      seaCtx.strokeStyle = 'rgba(241, 245, 249, 0.72)';
       seaCtx.lineWidth = 2;
       seaCtx.beginPath();
       seaCtx.moveTo(x, y - 4); seaCtx.lineTo(x, y);
@@ -2100,7 +2206,7 @@
       seaCtx.font = '10px monospace';
       seaCtx.fillStyle = '#cbd5e1';
       seaCtx.textAlign = 'center';
-      seaCtx.fillText('100m', x + px / 2, y - 6);
+      seaCtx.fillText(`${meters}m`, x + px / 2, y - 6);
       seaCtx.restore();
     }
 
@@ -2123,6 +2229,7 @@
       const h = graphH - padT - padB;
       const midY = padT + h / 2;
       const maxDeg = 16;
+      const endT = state.raceEndT || END_T;
 
       // 横グリッド (+10°, 0°, -10°)
       const gridVals = [10, 0, -10];
@@ -2142,18 +2249,20 @@
       shiftCtx.setLineDash([]);
 
       // スタート時刻ライン (T=0)
-      const startX = padL + ((0 - START_T) / (END_T - START_T)) * w;
+      const startX = padL + ((0 - START_T) / (endT - START_T)) * w;
       shiftCtx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
       shiftCtx.beginPath(); shiftCtx.moveTo(startX, padT); shiftCtx.lineTo(startX, padT + h); shiftCtx.stroke();
 
       // 左海面（青）と右海面（オレンジ）の折れ線
       const drawLine = (key, color) => {
         shiftCtx.beginPath();
-        state.areaShiftSeries.forEach((pt, idx) => {
-          const x = padL + ((pt.t - START_T) / (END_T - START_T)) * w;
+        let started = false;
+        state.areaShiftSeries.forEach((pt) => {
+          if (pt.t > endT) return;
+          const x = padL + ((pt.t - START_T) / (endT - START_T)) * w;
           const clamped = Math.max(-maxDeg, Math.min(maxDeg, pt[key]));
           const y = midY - (clamped / maxDeg) * (h / 2);
-          if (idx === 0) shiftCtx.moveTo(x, y);
+          if (!started) { shiftCtx.moveTo(x, y); started = true; }
           else shiftCtx.lineTo(x, y);
         });
         shiftCtx.strokeStyle = color;
@@ -2165,7 +2274,7 @@
       drawLine('rightShift', '#f97316');
 
       // 現在時刻カーソル
-      const curX = padL + ((state.currentTime - START_T) / (END_T - START_T)) * w;
+      const curX = padL + ((Math.min(state.currentTime, endT) - START_T) / (endT - START_T)) * w;
       shiftCtx.strokeStyle = '#38bdf8';
       shiftCtx.lineWidth = 1.8;
       shiftCtx.beginPath();
@@ -2176,7 +2285,8 @@
       shiftCtx.fillStyle = '#94a3b8';
       shiftCtx.textAlign = 'center';
       [-30, 0, 60, 120, 180, 240, 300, 360, 420, 480, 540, 600, 660].forEach(sec => {
-        const x = padL + ((sec - START_T) / (END_T - START_T)) * w;
+        if (sec > endT) return;
+        const x = padL + ((sec - START_T) / (endT - START_T)) * w;
         shiftCtx.fillText(formatTime(sec), x, graphH - 3);
       });
     }
@@ -2646,7 +2756,7 @@
         // ズーム前の2本指中点が指すワールド座標を基準に、中点固定で拡大・縮小
         const worldAtMid = screenToWorld(state.pinch.lastMidX, state.pinch.lastMidY);
         const factor = info.dist / state.pinch.lastDist;
-        const newScale = Math.max(0.35, Math.min(3.5, state.camera.scale * factor));
+        const newScale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, state.camera.scale * factor));
         state.camera.scale = newScale;
         state.camera.x = worldAtMid.x - (info.midX - mapW / 2) / newScale;
         state.camera.y = worldAtMid.y + (info.midY - mapH / 2) / newScale;
@@ -2709,8 +2819,13 @@
 
     function onMapWheel(e) {
       e.preventDefault();
-      const factor = e.deltaY < 0 ? 1.12 : 0.89;
-      state.camera.scale = Math.max(0.35, Math.min(3.5, state.camera.scale * factor));
+      const p = getPointerPos(e, seaCanvas);
+      const worldBefore = screenToWorld(p.x, p.y);
+      const factor = e.deltaY < 0 ? 1.18 : 0.85;
+      const newScale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, state.camera.scale * factor));
+      state.camera.scale = newScale;
+      state.camera.x = worldBefore.x - (p.x - mapW / 2) / newScale;
+      state.camera.y = worldBefore.y + (p.y - mapH / 2) / newScale;
       renderMap();
     }
 
@@ -2735,8 +2850,9 @@
       const padL = 34, padR = 12;
       const w = graphW - padL - padR;
       if (w <= 0) return;
+      const endT = state.raceEndT || END_T;
       const ratio = Math.max(0, Math.min(1, (x - padL) / w));
-      state.currentTime = START_T + ratio * (END_T - START_T);
+      state.currentTime = START_T + ratio * (endT - START_T);
       syncTimeUI();
       renderMap();
       renderShiftGraph();
@@ -2781,7 +2897,9 @@
       const isMobile = window.innerWidth <= 768;
       backdropEl.classList.toggle('show', open && isMobile);
       btnTogglePanel.classList.toggle('active', open);
-      btnTogglePanelText.textContent = open ? 'パネル閉じる' : 'パネル開く';
+      btnTogglePanelText.textContent = isMobile
+        ? (open ? '閉じる' : 'パネル')
+        : (open ? 'パネル閉じる' : 'パネル開く');
     }
 
     btnTogglePanel.addEventListener('click', () => setPanelOpen(!state.isPanelOpen));
@@ -2824,28 +2942,29 @@
         document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
       });
     });
-
-    // ヒートマップモード切替
-    function setHeatMode(mode) {
-      state.heatMode = mode;
-      document.querySelectorAll('#heat-mode-group .mode-btn').forEach(b => b.classList.remove('active'));
-      document.getElementById(`mode-${mode}`).classList.add('active');
-      document.getElementById('legend-axis-wrap').style.display = mode === 'axis' ? 'flex' : 'none';
-      document.getElementById('legend-sog-wrap').style.display = mode === 'sog' ? 'flex' : 'none';
-      renderMap();
-    }
-    document.getElementById('mode-axis').addEventListener('click', () => setHeatMode('axis'));
-    document.getElementById('mode-sog').addEventListener('click', () => setHeatMode('sog'));
-    document.getElementById('mode-boat').addEventListener('click', () => setHeatMode('boat'));
-
-    // ズームボタン
+    // ズーム ＆ 全画面ボタン
     document.getElementById('btn-zoom-in').addEventListener('click', () => {
-      state.camera.scale = Math.min(3.5, state.camera.scale * 1.2); renderMap();
+      state.camera.scale = Math.min(MAX_ZOOM, state.camera.scale * 1.35); renderMap();
     });
     document.getElementById('btn-zoom-out').addEventListener('click', () => {
-      state.camera.scale = Math.max(0.35, state.camera.scale * 0.82); renderMap();
+      state.camera.scale = Math.max(MIN_ZOOM, state.camera.scale * 0.74); renderMap();
     });
     document.getElementById('btn-reset-view').addEventListener('click', () => { fitView(); renderMap(); });
+
+    const btnFullscreen = document.getElementById('btn-fullscreen');
+    btnFullscreen.addEventListener('click', () => {
+      const isFull = document.body.classList.toggle('fullscreen-map');
+      btnFullscreen.textContent = isFull ? '✕ 戻す' : '⛶ 全画面';
+      btnFullscreen.style.color = isFull ? '#facc15' : '';
+      // 対応ブラウザではネイティブ全画面も試行（iPhone Safariは自動でUI最小化モードのみ動作）
+      if (isFull && document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else if (!isFull && document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+      setTimeout(() => resizeCanvases(), 50);
+    });
+
     document.getElementById('btn-clear-focus').addEventListener('click', () => toggleFocusBoat(state.focusedBoatId));
 
     // 基準クローズホールド角スライダー
@@ -2884,6 +3003,10 @@
     }
 
     btnPlay.addEventListener('click', () => {
+      if (!state.isPlaying && state.currentTime >= state.raceEndT) {
+        state.currentTime = START_T;
+        syncTimeUI();
+      }
       state.isPlaying = !state.isPlaying;
       updatePlayIcon();
     });
@@ -2956,7 +3079,13 @@
 
       if (state.isPlaying) {
         state.currentTime += dtSec * state.speed;
-        if (state.currentTime > END_T) state.currentTime = START_T;
+        if (state.currentTime >= state.raceEndT) {
+          state.currentTime = state.raceEndT;
+          state.isPlaying = false;
+          updatePlayIcon();
+          updateHeaderAndSummary();
+          updateTelemetryCards();
+        }
         syncTimeUI();
         renderMap();
         renderShiftGraph();
@@ -2975,6 +3104,9 @@
     window.addEventListener('resize', () => {
       const isMobile = window.innerWidth <= 768;
       backdropEl.classList.toggle('show', state.isPanelOpen && isMobile);
+      btnTogglePanelText.textContent = isMobile
+        ? (state.isPanelOpen ? '閉じる' : 'パネル')
+        : (state.isPanelOpen ? 'パネル閉じる' : 'パネル開く');
       resizeCanvases();
       fitView();
       renderMap();
