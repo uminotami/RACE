@@ -719,7 +719,11 @@
           <div class="preset-box">
             <div style="font-size:11px; font-weight:700; color:var(--text-sub);">コースパターン切替（マーク構成）</div>
             <div class="preset-grid">
-              <button class="preset-btn active" data-preset="gate_simple" onclick="applyCoursePreset('gate_simple')">
+              <button class="preset-btn active" data-preset="full_course" onclick="applyCoursePreset('full_course')">
+                <span>トラペゾイド＋下ゲート＋フィニッシュ</span>
+                <span class="mono" style="font-size:9.5px; color:var(--text-sub);">RC,Pin,M1,M2,4S,4P,FB,FP</span>
+              </button>
+              <button class="preset-btn" data-preset="gate_simple" onclick="applyCoursePreset('gate_simple')">
                 <span>上下ゲート（シンプル）</span>
                 <span class="mono" style="font-size:9.5px; color:var(--text-sub);">RC,Pin,M1,4S,4P</span>
               </button>
@@ -733,7 +737,7 @@
               </button>
             </div>
             <div id="active-course-badge" class="active-course-badge mono">
-              有効マーク: RC / Pin / M1 / 4S / 4P
+              有効マーク: RC / Pin / M1 / M2 / 4S / 4P / FB / FP
             </div>
           </div>
 
@@ -792,6 +796,10 @@
               <input type="checkbox" id="chk-laylines" checked>
             </label>
             <label class="toggle-row">
+              <span>ポテンシャルライン (風軸90°・1位基準)</span>
+              <input type="checkbox" id="chk-potential" checked>
+            </label>
+            <label class="toggle-row">
               <span>局所推定風向矢印 (各艇)</span>
               <input type="checkbox" id="chk-local-wind" checked>
             </label>
@@ -836,7 +844,7 @@
       </button>
 
       <div id="time-display" class="time-box mono">T-00:30</div>
-      <input type="range" id="time-slider" min="-30" max="240" step="0.5" value="-30" style="flex:1;">
+      <input type="range" id="time-slider" min="-30" max="360" step="0.5" value="-30" style="flex:1;">
 
       <div class="speed-group mono">
         <button class="speed-btn" data-speed="1">1x</button>
@@ -856,7 +864,7 @@
      * ==========================================================
      */
     const START_T = -30;   // T-00:30
-    const END_T   = 240;   // T+04:00 (計4分30秒 = 270秒)
+    const END_T   = 360;   // T+06:00 (スタート〜M1〜M2〜4S/4P〜FB/FP全回航)
     const DT      = 0.5;   // 2Hz
     const KT_TO_MS = 0.514444;
 
@@ -865,16 +873,17 @@
     const INITIAL_MARKS = {
       RC:  { id: 'RC',  name: '本部船 (RC)',          short: 'RC',  x: 68,   y: 0,   color: '#38bdf8', type: 'rc',   active: true  },
       Pin: { id: 'Pin', name: 'ピンエンド (Pin)',     short: 'Pin', x: -68,  y: 0,   color: '#f43f5e', type: 'pin',  active: true  },
-      M1:  { id: 'M1',  name: '上マーク (M1)',        short: 'M1',  x: 0,    y: 380, color: '#f97316', type: 'buoy', active: true  },
-      M2:  { id: 'M2',  name: 'サイドマーク (M2)',    short: 'M2',  x: -165, y: 270, color: '#fb923c', type: 'buoy', active: false },
-      M3:  { id: 'M3',  name: '下マーク (M3)',        short: 'M3',  x: -135, y: 45,  color: '#eab308', type: 'buoy', active: false },
-      '4S':{ id: '4S',  name: '下ゲート右 (4S)',      short: '4S',  x: -24,  y: 55,  color: '#a855f7', type: 'gate', active: true  },
-      '4P':{ id: '4P',  name: '下ゲート左 (4P)',      short: '4P',  x: 24,   y: 55,  color: '#a855f7', type: 'gate', active: true  },
-      FB:  { id: 'FB',  name: 'フィニッシュ船 (FB)',  short: 'FB',  x: 95,   y: 235, color: '#10b981', type: 'fb',   active: false },
-      FP:  { id: 'FP',  name: 'フィニッシュピン (FP)',short: 'FP',  x: 155,  y: 235, color: '#34d399', type: 'pin',  active: false }
+      M1:  { id: 'M1',  name: '上マーク (M1)',        short: 'M1',  x: 0,    y: 330, color: '#f97316', type: 'buoy', active: true  },
+      M2:  { id: 'M2',  name: 'サイドマーク (M2)',    short: 'M2',  x: -145, y: 265, color: '#fb923c', type: 'buoy', active: true  },
+      M3:  { id: 'M3',  name: '下マーク (M3)',        short: 'M3',  x: -135, y: 55,  color: '#eab308', type: 'buoy', active: false },
+      '4S':{ id: '4S',  name: '下ゲート右 (4S)',      short: '4S',  x: -26,  y: 60,  color: '#a855f7', type: 'gate', active: true  },
+      '4P':{ id: '4P',  name: '下ゲート左 (4P)',      short: '4P',  x: 26,   y: 60,  color: '#a855f7', type: 'gate', active: true  },
+      FB:  { id: 'FB',  name: 'フィニッシュ船 (FB)',  short: 'FB',  x: 105,  y: 175, color: '#10b981', type: 'fb',   active: true  },
+      FP:  { id: 'FP',  name: 'フィニッシュピン (FP)',short: 'FP',  x: 165,  y: 175, color: '#34d399', type: 'pin',  active: true  }
     };
 
     const COURSE_PRESETS = {
+      full_course: { label: 'トラペゾイド＋下ゲート＋フィニッシュ', marks: ['RC', 'Pin', 'M1', 'M2', '4S', '4P', 'FB', 'FP'] },
       gate_simple: { label: '上下ゲート（シンプル）', marks: ['RC', 'Pin', 'M1', '4S', '4P'] },
       gate_finish: { label: '上下ゲート＋別フィニッシュ', marks: ['RC', 'Pin', 'M1', '4S', '4P', 'FB', 'FP'] },
       trapezoid:   { label: 'サイド・下マーク＋フィニッシュ', marks: ['RC', 'Pin', 'M1', 'M2', 'M3', 'FB', 'FP'] }
@@ -890,6 +899,7 @@
       courseAxis: 0,         // スタートライン中点→上マークの自動算出方位
       showAxis: true,
       showLaylines: true,
+      showPotentialLine: true,
       showLocalWind: true,
       showManeuver: true,
       focusedBoatId: null,
@@ -898,9 +908,9 @@
 
       currentSessionId: 'live',
       sessions: [
-        { id: 'live', date: 'LIVE', label: 'LIVE（本日のリアルタイム受信）', sub: '自動保存中・4艇', preset: 'gate_simple', timeOffset: 0, isLive: true },
-        { id: '20261218_r1', date: '2026/12/18（金）', label: '🏁 R1 (10:15 - 10:55)', sub: '4艇・上下ゲート', preset: 'gate_simple', timeOffset: 0 },
-        { id: '20261218_r2', date: '2026/12/18（金）', label: '🏁 R2 (11:10 - 11:50)', sub: '4艇・別フィニッシュ', preset: 'gate_finish', timeOffset: 35 },
+        { id: 'live', date: 'LIVE', label: 'LIVE（本日のリアルタイム受信）', sub: '自動保存中・4艇', preset: 'full_course', timeOffset: 0, isLive: true },
+        { id: '20261218_r1', date: '2026/12/18（金）', label: '🏁 R1 (10:15 - 10:55)', sub: '4艇・M1-M2-4S/4P-FB/FP', preset: 'full_course', timeOffset: 0 },
+        { id: '20261218_r2', date: '2026/12/18（金）', label: '🏁 R2 (11:10 - 11:50)', sub: '4艇・上下ゲート', preset: 'gate_simple', timeOffset: 35 },
         { id: '20261217_p1', date: '2026/12/17（木）', label: '🏁 スタート＆トラペゾイド練習', sub: '4艇・M2/M3あり', preset: 'trapezoid', timeOffset: -10 }
       ],
 
@@ -914,7 +924,7 @@
         accuracy: null
       },
 
-      camera: { x: 0, y: 185, scale: 1.2 },
+      camera: { x: 10, y: 170, scale: 1.15 },
       coachBoat: { x: 55, y: -28 },
       marks: JSON.parse(JSON.stringify(INITIAL_MARKS)),
 
@@ -998,57 +1008,66 @@
 
     function generateSimulationData() {
       const steps = Math.round((END_T - START_T) / DT) + 1;
+      const m1 = INITIAL_MARKS.M1;
+      const m2 = INITIAL_MARKS.M2;
+      const g4S = INITIAL_MARKS['4S'];
+      const g4P = INITIAL_MARKS['4P'];
+      const fb = INITIAL_MARKS.FB;
+      const fp = INITIAL_MARKS.FP;
+      const finMid = { x: (fb.x + fp.x) / 2, y: (fb.y + fp.y) / 2 };
 
+      const bearingTo = (x1, y1, x2, y2) => normalizeDeg((Math.atan2(x2 - x1, y2 - y1) * 180) / Math.PI);
+
+      // 各艇の戦略スクリプト（Leg1: 上り, Leg2: M1→M2, Leg3: M2→4S/4Pゲート, Leg4: ゲート→FB/FPフィニッシュ）
       const scripts = {
         JPN3550: {
-          startX: 16, startY: -24,
-          getCtrl(t, x, y) {
+          startX: 18, startY: -24, gateChoice: '4P', reachSog: 5.15, runSog: 4.85, finSog: 4.45,
+          getUpwindCtrl(t, x, y) {
             if (t < 0) return { tack: 'S', steer: 0, sog: 2.6 + (t + 30) * 0.055 };
-            if (y > 376) return { tack: 'R', fixedCog: 225, sog: 4.5 };
-            if (t < 138) {
+            // レイライン到達またはシフト後にポートへタックしてM1へ
+            if (x < -118 || (t > 125 && x < -10)) return { tack: 'P', steer: 0, sog: 4.35 };
+            if (t < 118) {
               const isTempBear = (t >= 45 && t <= 57);
-              return { tack: 'S', steer: isTempBear ? -6.5 : 0, sog: isTempBear ? 4.65 : 4.25 };
+              return { tack: 'S', steer: isTempBear ? -6.5 : 0, sog: isTempBear ? 4.75 : 4.35 };
             }
-            return { tack: 'P', steer: 0, sog: 4.2 };
+            return { tack: 'P', steer: 0, sog: 4.35 };
           }
         },
         JPN3446: {
-          startX: -12, startY: -26,
-          getCtrl(t, x, y) {
+          startX: -12, startY: -26, gateChoice: '4S', reachSog: 5.05, runSog: 4.75, finSog: 4.35,
+          getUpwindCtrl(t, x, y) {
             if (t < 0) return { tack: 'S', steer: 0, sog: 2.5 + (t + 30) * 0.055 };
-            if (y > 376) return { tack: 'R', fixedCog: 225, sog: 4.4 };
-            if (t < 58) {
+            if (t < 52) {
               const isTempBear = (t >= 18 && t <= 28);
-              return { tack: 'S', steer: isTempBear ? -5.5 : 0, sog: isTempBear ? 4.55 : 4.15 };
+              return { tack: 'S', steer: isTempBear ? -5.5 : 0, sog: isTempBear ? 4.65 : 4.25 };
             }
-            if (t < 108) return { tack: 'P', steer: 0, sog: 4.15 };
-            if (t < 165) return { tack: 'S', steer: 0, sog: 4.2 };
-            return { tack: 'P', steer: 0, sog: 4.15 };
+            if (t < 96 && x < 70) return { tack: 'P', steer: 0, sog: 4.25 };
+            if (x > 18 && y < m1.y - 10) return { tack: 'S', steer: 0, sog: 4.3 };
+            return { tack: 'P', steer: 0, sog: 4.25 };
           }
         },
         SGP150: {
-          startX: 38, startY: -22,
-          getCtrl(t, x, y) {
+          startX: 38, startY: -22, gateChoice: '4P', reachSog: 5.2, runSog: 4.9, finSog: 4.4,
+          getUpwindCtrl(t, x, y) {
             if (t < 0) return { tack: 'S', steer: 0, sog: 2.7 + (t + 30) * 0.055 };
-            if (y > 376) return { tack: 'R', fixedCog: 225, sog: 4.4 };
-            if (t < 82) {
-              const isTempLuff = (t >= 50 && t <= 65);
-              return { tack: 'S', steer: isTempLuff ? 7.5 : 0, sog: isTempLuff ? 3.35 : 4.35 };
+            if (t < 78) {
+              const isTempLuff = (t >= 50 && t <= 64);
+              return { tack: 'S', steer: isTempLuff ? 7.5 : 0, sog: isTempLuff ? 3.35 : 4.4 };
             }
-            if (t < 120) return { tack: 'P', steer: 0, sog: 4.15 };
-            return { tack: 'S', steer: 0, sog: 4.2 };
+            if (t < 122 && x < 55) return { tack: 'P', steer: 0, sog: 4.3 };
+            if (x > 12) return { tack: 'S', steer: 0, sog: 4.3 };
+            return { tack: 'P', steer: 0, sog: 4.25 };
           }
         },
         THA93: {
-          startX: -34, startY: -25,
-          getCtrl(t, x, y) {
+          startX: -34, startY: -25, gateChoice: '4S', reachSog: 4.95, runSog: 4.65, finSog: 4.3,
+          getUpwindCtrl(t, x, y) {
             if (t < 0) return { tack: 'S', steer: 0, sog: 2.5 + (t + 30) * 0.055 };
-            if (y > 376) return { tack: 'R', fixedCog: 225, sog: 4.3 };
-            if (t < 18) return { tack: 'S', steer: 0, sog: 4.15 };
-            if (t < 152) {
-              return { tack: 'P', steer: 0, sog: t > 98 ? 3.95 : 4.2 };
+            if (t < 16) return { tack: 'S', steer: 0, sog: 4.2 };
+            if (t < 128 && x < 120) {
+              return { tack: 'P', steer: 0, sog: t > 95 ? 4.0 : 4.25 };
             }
-            return { tack: 'S', steer: 0, sog: 4.15 };
+            return { tack: 'S', steer: 0, sog: 4.25 };
           }
         }
       };
@@ -1060,34 +1079,120 @@
         let y = sc.startY;
         let curCog = 315;
         let curSog = 2.6;
+        let leg = 0; // 0:スタート前, 1:上り(→M1), 2:リーチング(→M2), 3:下り(→4S/4P), 4:フィニッシュ(→FB/FP), 5:フィニッシュ済
+        let finishTime = null;
+        let gateRounded = false;
 
         for (let i = 0; i < steps; i++) {
           const t = START_T + i * DT;
           const twd = trueLocalWind(t, x);
-          const ctrl = sc.getCtrl(t, x, y);
 
-          let targetCog;
-          if (ctrl.fixedCog !== undefined) {
-            targetCog = ctrl.fixedCog;
-          } else if (ctrl.tack === 'S') {
-            targetCog = normalizeDeg(twd - 45 + ctrl.steer);
-          } else {
-            targetCog = normalizeDeg(twd + 45 - ctrl.steer);
+          if (leg === 0 && t >= 0) leg = 1;
+
+          let targetCog = curCog;
+          let targetSogBase = 4.2;
+          let tack = 'S';
+
+          if (leg <= 1) {
+            // M1付近に到達したらポート回航してLeg 2 (M2へ)
+            const distM1 = Math.hypot(m1.x - x, m1.y - y);
+            if (leg === 1 && (distM1 < 16 || (y >= m1.y - 4 && Math.abs(x - m1.x) < 22))) {
+              leg = 2;
+            } else {
+              // M1のレイライン付近に近づいたらM1へ向かうように自動調整
+              const toM1Deg = bearingTo(x, y, m1.x, m1.y);
+              const stbdIdeal = normalizeDeg(twd - 45);
+              const portIdeal = normalizeDeg(twd + 45);
+              const ctrl = sc.getUpwindCtrl(t, x, y);
+              tack = ctrl.tack;
+              targetSogBase = ctrl.sog;
+
+              if (leg === 1 && y > m1.y - 95) {
+                // 上マークアプローチ：レイラインを超えたら反対タックでM1へ
+                if (x < m1.x - 10 && angleDiff(toM1Deg, portIdeal) <= 8) {
+                  tack = 'P';
+                  targetCog = Math.abs(angleDiff(toM1Deg, portIdeal)) < 18 ? toM1Deg : portIdeal;
+                } else if (x > m1.x + 10 && angleDiff(toM1Deg, stbdIdeal) >= -8) {
+                  tack = 'S';
+                  targetCog = Math.abs(angleDiff(toM1Deg, stbdIdeal)) < 18 ? toM1Deg : stbdIdeal;
+                } else {
+                  targetCog = tack === 'S'
+                    ? normalizeDeg(twd - 45 + ctrl.steer)
+                    : normalizeDeg(twd + 45 - ctrl.steer);
+                }
+              } else {
+                targetCog = tack === 'S'
+                  ? normalizeDeg(twd - 45 + ctrl.steer)
+                  : normalizeDeg(twd + 45 - ctrl.steer);
+              }
+            }
+          }
+
+          if (leg === 2) {
+            // Leg 2: M1 → M2 (サイドマークへのリーチング)
+            tack = 'R';
+            const wpX = m2.x - 8;
+            const wpY = m2.y + 8;
+            targetCog = bearingTo(x, y, wpX, wpY);
+            targetSogBase = sc.reachSog;
+            if (Math.hypot(m2.x - x, m2.y - y) < 18) {
+              leg = 3;
+            }
+          } else if (leg === 3) {
+            // Leg 3: M2 → 4S / 4P 下ゲートへのランニング
+            tack = 'R';
+            const gateTarget = sc.gateChoice === '4P'
+              ? { x: g4P.x - 12, y: g4P.y - 6 }
+              : { x: g4S.x + 12, y: g4S.y - 6 };
+            // ゲート中央を通過してから4S/4Pを回る自然なコース取り
+            if (!gateRounded) {
+              const midGateX = (g4S.x + g4P.x) / 2;
+              const midGateY = g4S.y + 10;
+              if (Math.hypot(midGateX - x, midGateY - y) > 26 && y > g4S.y + 18) {
+                targetCog = bearingTo(x, y, midGateX, midGateY);
+              } else {
+                targetCog = bearingTo(x, y, gateTarget.x, gateTarget.y);
+              }
+              if (Math.hypot(gateTarget.x - x, gateTarget.y - y) < 16 || y <= g4S.y - 2) {
+                gateRounded = true;
+                leg = 4;
+              }
+            }
+            targetSogBase = sc.runSog;
+          } else if (leg === 4) {
+            // Leg 4: 下ゲート → FB / FP フィニッシュラインへ
+            tack = 'R';
+            const targetFinX = finMid.x + (sc.gateChoice === '4P' ? -8 : 10);
+            const targetFinY = finMid.y + 18;
+            targetCog = bearingTo(x, y, targetFinX, targetFinY);
+            targetSogBase = sc.finSog;
+            // FB-FPライン（y >= fb.y かつ xがライン幅内）を通過したらフィニッシュ
+            if (y >= fb.y && x >= fb.x - 15 && x <= fp.x + 15) {
+              leg = 5;
+              finishTime = t;
+            }
+          } else if (leg === 5) {
+            // フィニッシュ後は減速しながらライン奥へ流す
+            tack = 'R';
+            targetCog = 45;
+            targetSogBase = 2.0;
           }
 
           let dCog = angleDiff(targetCog, curCog);
-          const maxTurn = 22 * DT;
+          const maxTurn = (leg >= 2 ? 32 : 24) * DT;
           curCog = normalizeDeg(curCog + Math.max(-maxTurn, Math.min(maxTurn, dCog)));
 
-          const isTacking = Math.abs(dCog) > 10;
-          const targetSog = isTacking ? Math.max(2.6, ctrl.sog - 1.0) : ctrl.sog;
+          const isTacking = (leg === 1) && Math.abs(dCog) > 10;
+          const targetSog = isTacking ? Math.max(2.6, targetSogBase - 1.0) : targetSogBase;
           curSog += (targetSog - curSog) * 0.28;
 
           track.push({
             t, x, y,
             sog: curSog,
             cog: curCog,
-            tack: ctrl.tack,
+            tack,
+            leg,
+            finishTime,
             isTacking,
             deltaDeg: 0,
             estWind: 0,
@@ -1127,7 +1232,7 @@
       state.boats.forEach(boat => {
         for (let i = 0; i < steps; i++) {
           const pt = boat.track[i];
-          if (pt.t >= 0 && pt.tack !== 'R' && !pt.isTacking) {
+          if (pt.t >= 0 && pt.leg === 1 && pt.tack !== 'R' && !pt.isTacking) {
             if (pt.tack === 'S') {
               pt.deltaDeg = angleDiff(pt.cog, idealStbd);
               pt.estWind  = normalizeDeg(pt.cog + ref);
@@ -1151,8 +1256,8 @@
 
         state.boats.forEach(boat => {
           const pt = boat.track[i];
-          if (pt.t >= 3 && pt.tack !== 'R' && !pt.isTacking) {
-            if (pt.sog >= 3.7 && pt.sog <= 4.45) {
+          if (pt.t >= 3 && pt.leg === 1 && pt.tack !== 'R' && !pt.isTacking) {
+            if (pt.sog >= 3.7 && pt.sog <= 4.55) {
               const shiftFromAxis = angleDiff(pt.estWind, axis);
               const crossPos = (pt.x - mid.x) * rightNx + (pt.y - mid.y) * rightNy;
               if (crossPos < 0) lVals.push(shiftFromAxis);
@@ -1179,7 +1284,7 @@
       state.boats.forEach(boat => {
         for (let i = 0; i < steps; i++) {
           const pt = boat.track[i];
-          if (pt.t < 4 || pt.tack === 'R' || pt.isTacking) {
+          if (pt.t < 4 || pt.leg !== 1 || pt.tack === 'R' || pt.isTacking) {
             pt.status = 'neutral';
             continue;
           }
@@ -1264,8 +1369,84 @@
         deltaDeg: p0.deltaDeg + (p1.deltaDeg - p0.deltaDeg) * f,
         estWind: normalizeDeg(p0.estWind + angleDiff(p1.estWind, p0.estWind) * f),
         status: p0.status,
-        tack: p0.tack
+        tack: p0.tack,
+        leg: p0.leg,
+        finishTime: p0.finishTime
       };
+    }
+
+    /**
+     * ポテンシャルライン（風軸90°）および各レグ進行度に基づく順位計算
+     */
+    function computeStandings() {
+      const m = state.marks;
+      const axisRad = (state.courseAxis * Math.PI) / 180;
+      // 基準風軸の単位ベクトル（風上方向）
+      const wx = Math.sin(axisRad);
+      const wy = Math.cos(axisRad);
+
+      const gateMid = (m['4S'].active && m['4P'].active)
+        ? { x: (m['4S'].x + m['4P'].x) / 2, y: (m['4S'].y + m['4P'].y) / 2 }
+        : { x: 0, y: 60 };
+      const finMid = (m.FB.active && m.FP.active)
+        ? { x: (m.FB.x + m.FP.x) / 2, y: (m.FB.y + m.FP.y) / 2 }
+        : { x: 135, y: 175 };
+
+      // 2点間のレグ軸に対する残り投影距離を算出
+      const legProjRemain = (bx, by, fromPt, toPt) => {
+        const dx = toPt.x - fromPt.x;
+        const dy = toPt.y - fromPt.y;
+        const len = Math.hypot(dx, dy) || 1;
+        return ((toPt.x - bx) * (dx / len)) + ((toPt.y - by) * (dy / len));
+      };
+
+      const items = state.boats.map(boat => {
+        const cur = getBoatAt(boat, state.currentTime);
+        const vmg = cur.sog * Math.cos(((cur.cog - state.courseAxis) * Math.PI) / 180);
+
+        // レグごとの「残り投影距離（小さいほど先行）」
+        let remainProj = 0;
+        if (cur.leg <= 1) {
+          // スタート前・上りレグ：風軸（基準風軸）への投影＝風に対して90°のポテンシャルライン比較
+          remainProj = (m.M1.x - cur.x) * wx + (m.M1.y - cur.y) * wy;
+        } else if (cur.leg === 2) {
+          // リーチング (M1 → M2)
+          remainProj = legProjRemain(cur.x, cur.y, m.M1, m.M2);
+        } else if (cur.leg === 3) {
+          // 下り (M2 → 4S/4Pゲート)
+          remainProj = legProjRemain(cur.x, cur.y, m.M2, gateMid);
+        } else if (cur.leg === 4) {
+          // フィニッシュレグ (4S/4P → FB/FP)
+          remainProj = legProjRemain(cur.x, cur.y, gateMid, finMid);
+        } else {
+          // フィニッシュ済：フィニッシュ時刻が早いほど小さい値
+          remainProj = cur.finishTime !== null ? cur.finishTime : 9999;
+        }
+
+        return { boat, cur, vmg, remainProj };
+      });
+
+      // 順位ソート：①レグが大きいほど上位 → ②同レグ内は残り投影距離（またはフィニッシュ時刻）が小さいほど上位
+      items.sort((a, b) => {
+        if (b.cur.leg !== a.cur.leg) return b.cur.leg - a.cur.leg;
+        return a.remainProj - b.remainProj;
+      });
+
+      const leader = items[0];
+      return items.map((item, idx) => {
+        let gapText = '';
+        if (idx === 0) {
+          gapText = item.cur.leg === 5 ? 'FIN' : 'TOP';
+        } else if (item.cur.leg === 5 && leader.cur.leg === 5) {
+          gapText = `+${(item.cur.finishTime - leader.cur.finishTime).toFixed(1)}s`;
+        } else if (item.cur.leg === leader.cur.leg) {
+          const diffM = Math.max(0, Math.round(item.remainProj - leader.remainProj));
+          gapText = `-${diffM}m`;
+        } else {
+          gapText = `L${item.cur.leg}`;
+        }
+        return { ...item, rank: idx + 1, gapText };
+      });
     }
 
     /**
@@ -1294,10 +1475,10 @@
 
     function fitView() {
       if (!mapW || !mapH) return;
-      state.camera.x = 0;
-      state.camera.y = 185;
-      const sx = (mapW * 0.78) / 340;
-      const sy = (mapH * 0.80) / 440;
+      state.camera.x = 10;
+      state.camera.y = 168;
+      const sx = (mapW * 0.80) / 380;
+      const sy = (mapH * 0.80) / 410;
       state.camera.scale = Math.max(0.45, Math.min(2.2, Math.min(sx, sy)));
     }
 
@@ -1313,94 +1494,130 @@
       drawCourseLegs();
       if (state.showAxis) drawCourseAxis();
       if (state.showLaylines) drawLaylines();
+      if (state.showPotentialLine && state.boats[0].track.length > 0) drawPotentialLine();
       drawStartLine();
       drawGateAndFinishLines();
       drawMarks();
       drawCoachBoat();
-      drawBoats();
+      if (state.boats[0].track.length > 0) drawBoats();
       drawCompass();
       drawScaleBar();
     }
 
-    // 有効なマークの組み合わせに応じてコースレグ（進行ライン）を自動描画
+    function drawGrid() {
+      const step = 50; // 50mグリッド
+      const tl = screenToWorld(0, 0);
+      const br = screenToWorld(mapW, mapH);
+      const startX = Math.floor(tl.x / step) * step;
+      const endX = Math.ceil(br.x / step) * step;
+      const startY = Math.floor(br.y / step) * step;
+      const endY = Math.ceil(tl.y / step) * step;
+
+      seaCtx.save();
+      seaCtx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+      seaCtx.lineWidth = 1;
+
+      for (let x = startX; x <= endX; x += step) {
+        const sx = worldToScreen(x, 0).x;
+        seaCtx.beginPath();
+        seaCtx.moveTo(sx, 0);
+        seaCtx.lineTo(sx, mapH);
+        seaCtx.stroke();
+      }
+      for (let y = startY; y <= endY; y += step) {
+        const sy = worldToScreen(0, y).y;
+        seaCtx.beginPath();
+        seaCtx.moveTo(0, sy);
+        seaCtx.lineTo(mapW, sy);
+        seaCtx.stroke();
+      }
+      seaCtx.restore();
+    }
+
     function drawCourseLegs() {
       const m = state.marks;
-      const drawLeg = (p1, p2, color = 'rgba(148, 163, 184, 0.28)') => {
+      const drawLegLine = (p1, p2) => {
         const s1 = worldToScreen(p1.x, p1.y);
         const s2 = worldToScreen(p2.x, p2.y);
-        seaCtx.save();
-        seaCtx.setLineDash([5, 5]);
-        seaCtx.strokeStyle = color;
-        seaCtx.lineWidth = 1.4;
         seaCtx.beginPath();
         seaCtx.moveTo(s1.x, s1.y);
         seaCtx.lineTo(s2.x, s2.y);
         seaCtx.stroke();
-        seaCtx.restore();
       };
 
-      const hasGate = m['4S'].active && m['4P'].active;
-      const gateMid = hasGate ? { x: (m['4S'].x + m['4P'].x) / 2, y: (m['4S'].y + m['4P'].y) / 2 } : null;
-      const hasFinish = m.FB.active && m.FP.active;
-      const finishMid = hasFinish ? { x: (m.FB.x + m.FP.x) / 2, y: (m.FB.y + m.FP.y) / 2 } : null;
+      const gateMid = (m['4S'].active && m['4P'].active)
+        ? { x: (m['4S'].x + m['4P'].x) / 2, y: (m['4S'].y + m['4P'].y) / 2 }
+        : null;
+      const finMid = (m.FB.active && m.FP.active)
+        ? { x: (m.FB.x + m.FP.x) / 2, y: (m.FB.y + m.FP.y) / 2 }
+        : null;
 
-      // M1 → M2 → M3 / ゲート
+      seaCtx.save();
+      seaCtx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+      seaCtx.lineWidth = 1.4;
+      seaCtx.setLineDash([4, 6]);
+
+      let downTarget = gateMid || (m.M3.active ? m.M3 : null);
       if (m.M1.active && m.M2.active) {
-        drawLeg(m.M1, m.M2);
-        if (m.M3.active) drawLeg(m.M2, m.M3);
-        else if (hasGate) drawLeg(m.M2, gateMid);
-      } else if (m.M1.active) {
-        if (hasGate) drawLeg(m.M1, gateMid);
-        else if (m.M3.active) drawLeg(m.M1, m.M3);
+        drawLegLine(m.M1, m.M2);
+        if (downTarget) drawLegLine(m.M2, downTarget);
+      } else if (m.M1.active && downTarget) {
+        drawLegLine(m.M1, downTarget);
       }
-
-      // 下マーク／ゲート → フィニッシュライン
-      if (hasFinish) {
-        if (m.M3.active) drawLeg(m.M3, finishMid, 'rgba(16, 185, 129, 0.35)');
-        else if (hasGate) drawLeg(gateMid, finishMid, 'rgba(16, 185, 129, 0.35)');
-        else if (m.M2.active) drawLeg(m.M2, finishMid, 'rgba(16, 185, 129, 0.35)');
-        else if (m.M1.active) drawLeg(m.M1, finishMid, 'rgba(16, 185, 129, 0.35)');
+      if (downTarget && finMid) {
+        drawLegLine(downTarget, finMid);
       }
+      seaCtx.restore();
     }
 
-    function drawGrid() {
-      const step = 50;
-      const tl = screenToWorld(0, 0);
-      const br = screenToWorld(mapW, mapH);
-      const sx0 = Math.floor(tl.x / step) * step;
-      const sx1 = Math.ceil(br.x / step) * step;
-      const sy0 = Math.floor(br.y / step) * step;
-      const sy1 = Math.ceil(tl.y / step) * step;
-
-      seaCtx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
-      seaCtx.lineWidth = 1;
-      seaCtx.beginPath();
-      for (let x = sx0; x <= sx1; x += step) {
-        const p = worldToScreen(x, 0);
-        seaCtx.moveTo(p.x, 0); seaCtx.lineTo(p.x, mapH);
-      }
-      for (let y = sy0; y <= sy1; y += step) {
-        const p = worldToScreen(0, y);
-        seaCtx.moveTo(0, p.y); seaCtx.lineTo(mapW, p.y);
-      }
-      seaCtx.stroke();
-    }
-
-    // スタートライン中点 → 上マーク の基準風軸ライン（破線のみ・ラベルなし）
     function drawCourseAxis() {
       if (!state.marks.M1.active) return;
       const mid = getStartMidpoint();
+      const m1 = state.marks.M1;
       const sMid = worldToScreen(mid.x, mid.y);
-      const sM1  = worldToScreen(state.marks.M1.x, state.marks.M1.y);
+      const sM1 = worldToScreen(m1.x, m1.y);
 
       seaCtx.save();
-      seaCtx.setLineDash([7, 6]);
       seaCtx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
       seaCtx.lineWidth = 1.6;
+      seaCtx.setLineDash([8, 6]);
       seaCtx.beginPath();
       seaCtx.moveTo(sMid.x, sMid.y);
       seaCtx.lineTo(sM1.x, sM1.y);
       seaCtx.stroke();
+      seaCtx.restore();
+    }
+
+    // 上りレグ時に1位艇を通る「ポテンシャルライン（基準風軸に対して90°）」を描画
+    function drawPotentialLine() {
+      const standings = computeStandings();
+      if (!standings.length) return;
+      const leader = standings[0];
+      // 上りレグ（Leg 1）の間のみポテンシャルラインを表示
+      if (leader.cur.leg !== 1) return;
+
+      const perpRad = ((state.courseAxis + 90) * Math.PI) / 180;
+      const dx = Math.sin(perpRad) * 260;
+      const dy = Math.cos(perpRad) * 260;
+
+      const p1 = worldToScreen(leader.cur.x - dx, leader.cur.y - dy);
+      const p2 = worldToScreen(leader.cur.x + dx, leader.cur.y + dy);
+
+      seaCtx.save();
+      seaCtx.setLineDash([6, 5]);
+      seaCtx.strokeStyle = 'rgba(250, 204, 21, 0.48)';
+      seaCtx.lineWidth = 1.5;
+      seaCtx.beginPath();
+      seaCtx.moveTo(p1.x, p1.y);
+      seaCtx.lineTo(p2.x, p2.y);
+      seaCtx.stroke();
+
+      // ライン右端に小さなラベル
+      const lblPt = worldToScreen(leader.cur.x + Math.sin(perpRad) * 145, leader.cur.y + Math.cos(perpRad) * 145);
+      seaCtx.font = 'bold 9.5px sans-serif';
+      seaCtx.fillStyle = 'rgba(250, 204, 21, 0.85)';
+      seaCtx.textAlign = 'left';
+      seaCtx.fillText('1位ライン (風90°)', lblPt.x + 4, lblPt.y - 4);
       seaCtx.restore();
     }
 
@@ -1606,8 +1823,8 @@
         const cur = getBoatAt(boat, state.currentTime);
         const s = worldToScreen(cur.x, cur.y);
 
-        // 局所推定風向矢印
-        if (state.showLocalWind && state.currentTime >= 0) {
+        // 局所推定風向矢印（上りレグのみ）
+        if (state.showLocalWind && state.currentTime >= 0 && cur.leg === 1) {
           drawLocalWindArrow(s.x + 18, s.y - 16, cur.estWind, baseAlpha);
         }
 
@@ -1718,7 +1935,7 @@
     let graphW = 0, graphH = 0;
 
     function renderShiftGraph() {
-      if (!graphW || !graphH) return;
+      if (!graphW || !graphH || !state.areaShiftSeries.length) return;
       shiftCtx.clearRect(0, 0, graphW, graphH);
 
       const padL = 34, padR = 12, padT = 8, padB = 16;
@@ -1778,7 +1995,7 @@
       // 時刻ラベル
       shiftCtx.fillStyle = '#94a3b8';
       shiftCtx.textAlign = 'center';
-      [-30, 0, 60, 120, 180, 240].forEach(sec => {
+      [-30, 0, 60, 120, 180, 240, 300, 360].forEach(sec => {
         const x = padL + ((sec - START_T) / (END_T - START_T)) * w;
         shiftCtx.fillText(formatTime(sec), x, graphH - 3);
       });
@@ -1833,15 +2050,7 @@
 
     function updateTelemetryCards() {
       const container = document.getElementById('telemetry-cards');
-      const m1 = state.marks.M1;
-      const axisRad = (state.courseAxis * Math.PI) / 180;
-
-      const list = state.boats.map(boat => {
-        const cur = getBoatAt(boat, state.currentTime);
-        const distToM1 = Math.hypot(m1.x - cur.x, m1.y - cur.y);
-        const vmg = cur.sog * Math.cos(((cur.cog - state.courseAxis) * Math.PI) / 180);
-        return { boat, cur, distToM1, vmg };
-      }).sort((a, b) => a.distToM1 - b.distToM1);
+      const list = computeStandings();
 
       const badgeMap = {
         lift:    { cls: 'badge-lift',    text: 'リフト (+)' },
@@ -1851,22 +2060,31 @@
         neutral: { cls: 'badge-neutral', text: '基準内 (±3°)' }
       };
 
-      container.innerHTML = list.map((item, idx) => {
-        const { boat, cur, distToM1, vmg } = item;
-        const b = badgeMap[cur.status] || badgeMap.neutral;
+      const legBadgeMap = {
+        2: { cls: 'badge-bear',    text: 'L2: M1→M2' },
+        3: { cls: 'badge-neutral', text: 'L3: 下り→ゲート' },
+        4: { cls: 'badge-lift',    text: 'L4: →フィニッシュ' },
+        5: { cls: 'badge-lift',    text: '🏁 フィニッシュ' }
+      };
+
+      container.innerHTML = list.map((item) => {
+        const { boat, cur, vmg, rank, gapText } = item;
+        const b = cur.leg >= 2 ? (legBadgeMap[cur.leg] || badgeMap.neutral) : (badgeMap[cur.status] || badgeMap.neutral);
         const isFocused = state.focusedBoatId === boat.id;
-        const deltaStr = state.currentTime < 0
+        const showDelta = state.currentTime >= 0 && cur.leg === 1;
+        const deltaStr = !showDelta
           ? '---'
           : `${cur.deltaDeg >= 0 ? '+' : ''}${cur.deltaDeg.toFixed(1)}°`;
-        const deltaColor = state.currentTime < 0
+        const deltaColor = !showDelta
           ? '#94a3b8'
           : (cur.deltaDeg >= 3 ? '#4ade80' : (cur.deltaDeg <= -3 ? '#f87171' : '#e2e8f0'));
+        const rankColor = rank === 1 ? '#facc15' : (rank === 2 ? '#e2e8f0' : '#94a3b8');
 
         return `
           <div class="boat-card ${isFocused ? 'focused' : ''}" onclick="toggleFocusBoat('${boat.id}')">
             <div class="boat-card-top">
               <div class="boat-id-wrap">
-                <span class="rank-num mono">#${idx + 1}</span>
+                <span class="rank-num mono" style="color:${rankColor};">#${rank}</span>
                 <span class="boat-color-dot" style="background:${boat.color};"></span>
                 <span class="boat-sail">${boat.sail}</span>
                 <span class="boat-name">${boat.name}</span>
@@ -1887,8 +2105,8 @@
                 <div class="stat-val" style="color:var(--accent);">${vmg.toFixed(2)}kt</div>
               </div>
               <div>
-                <div class="stat-label">上マーク残</div>
-                <div class="stat-val">${Math.round(distToM1)}m</div>
+                <div class="stat-label">順位 (風90°)</div>
+                <div class="stat-val" style="color:${rankColor};">${rank}位 <span style="font-size:9.5px; color:var(--text-sub); font-weight:500;">${gapText}</span></div>
               </div>
             </div>
           </div>
@@ -2461,6 +2679,7 @@
     // チェックボックス
     document.getElementById('chk-axis').addEventListener('change', (e) => { state.showAxis = e.target.checked; renderMap(); });
     document.getElementById('chk-laylines').addEventListener('change', (e) => { state.showLaylines = e.target.checked; renderMap(); });
+    document.getElementById('chk-potential').addEventListener('change', (e) => { state.showPotentialLine = e.target.checked; renderMap(); });
     document.getElementById('chk-local-wind').addEventListener('change', (e) => { state.showLocalWind = e.target.checked; renderMap(); });
     document.getElementById('chk-maneuver').addEventListener('change', (e) => { state.showManeuver = e.target.checked; renderMap(); });
 
@@ -2598,7 +2817,7 @@
       renderHistoryMenu();
       updateGPSUI();
       updatePlayIcon();
-      addMarkLog('初期コース設置完了 (RC,Pin,M1,4S,4P) ➔ 基準風軸 000°');
+      addMarkLog('初期コース設置完了 (RC,Pin,M1,M2,4S,4P,FB,FP) ➔ 基準風軸 000°');
       renderMap();
       renderShiftGraph();
       lastFrameTime = performance.now();
