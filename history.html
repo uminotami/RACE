@@ -650,7 +650,7 @@
           </div>
         </div>
 
-        <button id="panel-toggle-btn" class="panel-toggle-btn" type="button"><span id="panel-toggle-label">解析閉じる</span></button>
+        <button id="panel-toggle-btn" class="panel-toggle-btn" type="button"><span id="panel-toggle-label">ライブ解析</span></button>
       </div>
     </header>
 
@@ -714,7 +714,7 @@
 
       <aside id="side-panel" class="side-panel">
         <div class="panel-header">
-          <span class="panel-title">📊 再生解析（複数チェック比較可）</span>
+          <span class="panel-title">📊 ライブ解析（複数チェック比較可）</span>
           <button id="tab-close-btn" class="tab-close-mobile" type="button">×</button>
         </div>
 
@@ -1732,175 +1732,309 @@
       updateZoomUI(); renderMap(); renderShiftGraph();
     }
 
+    function setPanelOpen(open) {
+      state.panelOpen = Boolean(open);
+      const panel = document.getElementById('side-panel');
+      const lbl = document.getElementById('panel-toggle-label');
+      if (panel) panel.classList.toggle('closed', !state.panelOpen);
+      if (lbl) lbl.textContent = state.panelOpen ? '解析閉じる' : 'ライブ解析';
+      setTimeout(resizeCanvases, 30);
+    }
+
     function bindEvents() {
       const sBtn = document.getElementById('session-btn'), sMenu = document.getElementById('session-menu');
       sBtn.addEventListener('click', e => { e.stopPropagation(); sMenu.classList.toggle('open'); });
       document.addEventListener('click', () => sMenu.classList.remove('open'));
       document.querySelectorAll('.session-opt').forEach(o => o.addEventListener('click', () => { setSession(o.dataset.session); sMenu.classList.remove('open'); }));
 
-      document.getElementById('panel-toggle-btn').addEventListener('click', () => {
-        state.panelOpen = !state.panelOpen;
-        document.getElementById('side-panel').classList.toggle('closed', !state.panelOpen);
-        document.getElementById('panel-toggle-label').textContent = state.panelOpen ? '解析閉じる' : '解析開く';
-        setTimeout(resizeCanvases, 30);
-      });
-      document.getElementById('tab-close-btn').addEventListener('click', () => {
-        state.panelOpen = false;
-        document.getElementById('side-panel').classList.add('closed');
-        document.getElementById('panel-toggle-label').textContent = '解析開く';
-        setTimeout(resizeCanvases, 30);
-      });
+      document.getElementById('panel-toggle-btn').addEventListener('click', () => setPanelOpen(!state.panelOpen));
+      document.getElementById('tab-close-btn').addEventListener('click', () => setPanelOpen(false));
       document.getElementById('fullscreen-btn').addEventListener('click', () => {
         state.fullscreenMap = !state.fullscreenMap;
         document.getElementById('app-shell').classList.toggle('fullscreen-map', state.fullscreenMap);
         document.getElementById('fullscreen-btn').textContent = state.fullscreenMap ? '✕ 通常表示' : '⛶ 全画面';
+        if (state.fullscreenMap && window.innerWidth <= 768) setPanelOpen(false);
         setTimeout(resizeCanvases, 30);
       });
 
-      document.querySelectorAll('#app-mode-group .seg-btn').forEach(b => b.addEventListener('click', () => setAppMode(b.dataset.appmode)));
-      document.querySelectorAll('#live-mode-group .live-mode-btn').forEach(b => b.addEventListener('click', () => {
-        setAppMode(state.appMode === b.dataset.livemode ? 'run' : b.dataset.livemode);
-      }));
-      document.querySelectorAll('#color-mode-group .seg-btn').forEach(b => b.addEventListener('click', () => setColorMode(b.dataset.cmode)));
+      // モード切替（海面パネル左上 ＆ ライブ解析内スイッチ双方向連動）
+      document.querySelectorAll('#app-mode-group .seg-btn').forEach(b => {
+        b.addEventListener('click', () => setAppMode(b.dataset.appmode));
+      });
+      document.querySelectorAll('#live-mode-group .live-mode-btn').forEach(b => {
+        b.addEventListener('click', () => {
+          const target = b.dataset.livemode;
+          setAppMode(state.appMode === target ? 'run' : target);
+        });
+      });
 
+      // 航跡カラー切替
+      document.querySelectorAll('#color-mode-group .seg-btn').forEach(b => {
+        b.addEventListener('click', () => setColorMode(b.dataset.cmode));
+      });
+
+      // カウントダウン通知音 ON / OFF
       document.getElementById('cd-sound-btn').addEventListener('click', () => {
         state.soundOn = !state.soundOn;
         const btn = document.getElementById('cd-sound-btn');
         btn.textContent = state.soundOn ? '🔔 音ON' : '🔕 消音';
         btn.classList.toggle('muted', !state.soundOn);
+        if (state.soundOn) playBeep(740, 90, 0.08);
       });
 
+      // 全体を表示 / 非表示 一括チェックボックス
       document.getElementById('toggle-all-boats-chk').addEventListener('change', e => {
-        state.visibleBoatIds = e.target.checked ? new Set(state.boats.map(b => b.id)) : new Set();
-        updateCardsAndHud(); renderMap();
+        if (e.target.checked) {
+          state.visibleBoatIds = new Set(state.boats.map(b => b.id));
+        } else {
+          state.visibleBoatIds.clear();
+        }
+        updateCardsAndHud();
+        renderMap();
       });
 
-      document.getElementById('zoom-in-btn').addEventListener('click', () => { state.zoom = Math.min(state.maxZoom, state.zoom * 1.35); updateZoomUI(); renderMap(); });
-      document.getElementById('zoom-out-btn').addEventListener('click', () => { state.zoom = Math.max(state.minZoom, state.zoom / 1.35); updateZoomUI(); renderMap(); });
-      document.getElementById('zoom-fit-btn').addEventListener('click', () => { fitCourseToView(); renderMap(); });
+      // ズーム操作ボタン（＋ / − / 全体）
+      document.getElementById('zoom-in-btn').addEventListener('click', () => {
+        state.zoom = Math.min(state.maxZoom, state.zoom * 1.35);
+        updateZoomUI();
+        renderMap();
+      });
+      document.getElementById('zoom-out-btn').addEventListener('click', () => {
+        state.zoom = Math.max(state.minZoom, state.zoom / 1.35);
+        updateZoomUI();
+        renderMap();
+      });
+      document.getElementById('zoom-fit-btn').addEventListener('click', () => {
+        fitCourseToView();
+        renderMap();
+      });
 
+      // 再生 / 一時停止・倍速・タイムスライダー
       document.getElementById('play-pause-btn').addEventListener('click', () => {
-        if (!state.isPlaying && state.currentTime >= getEndTime()) state.currentTime = state.simStartTime;
+        if (!state.isPlaying && state.currentTime >= getEndTime()) {
+          state.currentTime = state.simStartTime;
+        }
         state.isPlaying = !state.isPlaying;
         document.getElementById('play-pause-btn').textContent = state.isPlaying ? '⏸' : '▶';
       });
-      document.querySelectorAll('#speed-group .spd-btn').forEach(b => b.addEventListener('click', () => {
-        state.playbackSpeed = parseInt(b.dataset.spd, 10) || 1;
-        document.querySelectorAll('#speed-group .spd-btn').forEach(x => x.classList.toggle('active', x === b));
-      }));
+
+      document.querySelectorAll('#speed-group .spd-btn').forEach(b => {
+        b.addEventListener('click', () => {
+          state.playbackSpeed = parseInt(b.dataset.spd, 10) || 1;
+          document.querySelectorAll('#speed-group .spd-btn').forEach(x => x.classList.toggle('active', x === b));
+        });
+      });
+
       document.getElementById('time-slider').addEventListener('input', e => {
         state.currentTime = parseFloat(e.target.value);
-        updateCardsAndHud(); renderMap(); renderShiftGraph();
+        state.lastCdWhole = Math.ceil(-state.currentTime);
+        updateCardsAndHud();
+        renderMap();
+        renderShiftGraph();
       });
 
-      // シフトグラフのクリック・ドラッグ・タッチでシーク
-      const seekGraph = clientX => {
+      // シフト波形グラフのクリック・ドラッグシーク
+      const seekFromShiftGraph = clientX => {
         const rect = shiftCanvas.getBoundingClientRect();
         const frac = Math.max(0, Math.min(1, (clientX - rect.left) / (rect.width || 1)));
-        state.currentTime = state.simStartTime + frac * (getEndTime() - state.simStartTime);
-        updateCardsAndHud(); renderMap(); renderShiftGraph();
+        const endT = getEndTime();
+        state.currentTime = state.simStartTime + frac * (endT - state.simStartTime);
+        state.lastCdWhole = Math.ceil(-state.currentTime);
+        updateCardsAndHud();
+        renderMap();
+        renderShiftGraph();
       };
-      let draggingGraph = false;
-      shiftCanvas.addEventListener('mousedown', e => { draggingGraph = true; seekGraph(e.clientX); });
-      window.addEventListener('mousemove', e => { if (draggingGraph) seekGraph(e.clientX); });
-      window.addEventListener('mouseup', () => { draggingGraph = false; });
-      shiftCanvas.addEventListener('touchstart', e => { if (e.touches[0]) seekGraph(e.touches[0].clientX); }, { passive: true });
-      shiftCanvas.addEventListener('touchmove', e => { if (e.touches[0]) seekGraph(e.touches[0].clientX); }, { passive: true });
+      let draggingShift = false;
+      shiftCanvas.addEventListener('mousedown', e => { draggingShift = true; seekFromShiftGraph(e.clientX); });
+      window.addEventListener('mousemove', e => { if (draggingShift) seekFromShiftGraph(e.clientX); });
+      window.addEventListener('mouseup', () => { draggingShift = false; });
+      shiftCanvas.addEventListener('touchstart', e => { if (e.touches[0]) seekFromShiftGraph(e.touches[0].clientX); }, { passive: true });
+      shiftCanvas.addEventListener('touchmove', e => { if (e.touches[0]) seekFromShiftGraph(e.touches[0].clientX); }, { passive: true });
 
-      // 海面マップのパン・ピンチズーム状態変数とマウスドラッグ／ホイール拡大（最大100倍）
+      // 海面キャンバスのパン＆最大100倍ズーム（ホイール・2本指ピンチ中心固定）
       let dragPan = false, lx = 0, ly = 0, pinchDist = null, pinchZoom = 1, pinchAnchor = null;
+
       seaCanvas.addEventListener('mousedown', e => {
         const r = seaCanvas.getBoundingClientRect();
-        dragPan = true; seaCanvas.classList.add('dragging');
-        lx = e.clientX - r.left; ly = e.clientY - r.top;
+        dragPan = true;
+        seaCanvas.classList.add('dragging');
+        lx = e.clientX - r.left;
+        ly = e.clientY - r.top;
       });
+
       window.addEventListener('mousemove', e => {
         if (!dragPan) return;
-        const r = seaCanvas.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top;
+        const r = seaCanvas.getBoundingClientRect();
+        const sx = e.clientX - r.left, sy = e.clientY - r.top;
         const ppm = state.basePixelsPerMeter * state.zoom;
-        state.camX -= (sx - lx) / ppm; state.camY += (sy - ly) / ppm;
-        lx = sx; ly = sy; renderMap();
+        state.camX -= (sx - lx) / ppm;
+        state.camY += (sy - ly) / ppm;
+        lx = sx;
+        ly = sy;
+        renderMap();
       });
-      window.addEventListener('mouseup', () => { dragPan = false; seaCanvas.classList.remove('dragging'); });
+
+      window.addEventListener('mouseup', () => {
+        dragPan = false;
+        seaCanvas.classList.remove('dragging');
+      });
+
       seaCanvas.addEventListener('wheel', e => {
         e.preventDefault();
-        const r = seaCanvas.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top;
+        const r = seaCanvas.getBoundingClientRect();
+        const sx = e.clientX - r.left, sy = e.clientY - r.top;
         const before = screenToWorld(sx, sy);
         state.zoom = Math.max(state.minZoom, Math.min(state.maxZoom, state.zoom * (e.deltaY < 0 ? 1.18 : 1 / 1.18)));
         const after = screenToWorld(sx, sy);
-        state.camX += before.wx - after.wx; state.camY += before.wy - after.wy;
-        updateZoomUI(); renderMap();
+        state.camX += before.wx - after.wx;
+        state.camY += before.wy - after.wy;
+        updateZoomUI();
+        renderMap();
       }, { passive: false });
+
       seaCanvas.addEventListener('touchstart', e => {
         const r = seaCanvas.getBoundingClientRect();
         if (e.touches.length === 2) {
           dragPan = false;
           pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
           pinchZoom = state.zoom;
-          pinchAnchor = screenToWorld((e.touches[0].clientX + e.touches[1].clientX) * 0.5 - r.left, (e.touches[0].clientY + e.touches[1].clientY) * 0.5 - r.top);
-        } else if (e.touches.length === 1) { dragPan = true; lx = e.touches[0].clientX - r.left; ly = e.touches[0].clientY - r.top; }
+          pinchAnchor = screenToWorld(
+            (e.touches[0].clientX + e.touches[1].clientX) * 0.5 - r.left,
+            (e.touches[0].clientY + e.touches[1].clientY) * 0.5 - r.top
+          );
+        } else if (e.touches.length === 1) {
+          dragPan = true;
+          lx = e.touches[0].clientX - r.left;
+          ly = e.touches[0].clientY - r.top;
+        }
       }, { passive: true });
+
       seaCanvas.addEventListener('touchmove', e => {
         e.preventDefault();
-        const r = seaCanvas.getBoundingClientRect(), ppm = state.basePixelsPerMeter * state.zoom;
+        const r = seaCanvas.getBoundingClientRect();
+        const ppm = state.basePixelsPerMeter * state.zoom;
         if (e.touches.length === 2 && pinchDist) {
           const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
           state.zoom = Math.max(state.minZoom, Math.min(state.maxZoom, pinchZoom * (d / pinchDist)));
           if (pinchAnchor) {
-            const after = screenToWorld((e.touches[0].clientX + e.touches[1].clientX) * 0.5 - r.left, (e.touches[0].clientY + e.touches[1].clientY) * 0.5 - r.top);
-            state.camX += pinchAnchor.wx - after.wx; state.camY += pinchAnchor.wy - after.wy;
+            const after = screenToWorld(
+              (e.touches[0].clientX + e.touches[1].clientX) * 0.5 - r.left,
+              (e.touches[0].clientY + e.touches[1].clientY) * 0.5 - r.top
+            );
+            state.camX += pinchAnchor.wx - after.wx;
+            state.camY += pinchAnchor.wy - after.wy;
           }
-          updateZoomUI(); renderMap();
+          updateZoomUI();
+          renderMap();
         } else if (e.touches.length === 1 && dragPan) {
           const sx = e.touches[0].clientX - r.left, sy = e.touches[0].clientY - r.top;
-          state.camX -= (sx - lx) / ppm; state.camY += (sy - ly) / ppm; lx = sx; ly = sy; renderMap();
+          state.camX -= (sx - lx) / ppm;
+          state.camY += (sy - ly) / ppm;
+          lx = sx;
+          ly = sy;
+          renderMap();
         }
       }, { passive: false });
-      seaCanvas.addEventListener('touchend', () => { pinchDist = null; pinchAnchor = null; dragPan = false; });
 
-      document.querySelectorAll('[data-nav-link]').forEach(a => a.addEventListener('click', e => {
-        if (isSandboxedPreviewEnvironment()) { e.preventDefault(); showToast(`GitHub Pages上では「${a.dataset.navTitle}」へ遷移します`); }
-      }));
-      window.addEventListener('resize', resizeCanvases);
-      window.addEventListener('storage', e => {
-        if (e.key === SHARED_CONFIG_KEY || e.key === REGISTRY_STORAGE_KEY) {
-          loadSharedConfig();
-          generateSimulationData(state.simPenaltyMode);
-          updateCardsAndHud(); renderMap(); renderShiftGraph();
-        }
+      seaCanvas.addEventListener('touchend', () => {
+        pinchDist = null;
+        pinchAnchor = null;
+        dragPan = false;
       });
+
+      // サンドボックスプレビュー時のみ未配置ファイル遷移をトースト案内
+      document.querySelectorAll('[data-nav-link]').forEach(a => {
+        a.addEventListener('click', e => {
+          if (isSandboxedPreviewEnvironment()) {
+            e.preventDefault();
+            showToast(`GitHub Pages上では「${a.dataset.navTitle}」へ遷移します`);
+          }
+        });
+      });
+
+      window.addEventListener('resize', resizeCanvases);
       if (typeof ResizeObserver !== 'undefined') {
         const ro = new ResizeObserver(resizeCanvases);
         ro.observe(document.getElementById('map-stage'));
       }
+      window.addEventListener('storage', e => {
+        if (e.key === REGISTRY_STORAGE_KEY || e.key === SHARED_CONFIG_KEY) {
+          loadSharedConfig();
+          const keepT = state.currentTime;
+          generateSimulationData(state.simPenaltyMode);
+          state.currentTime = Math.min(keepT, getEndTime());
+          updateCardsAndHud();
+          renderMap();
+          renderShiftGraph();
+        }
+      });
     }
 
-    let lastTs = 0, lastUiTs = 0;
+    let lastFrameTs = 0;
+    let lastUiUpdateTs = 0;
+    let lastBlinkPhase = -1;
+
     function animate(ts) {
-      if (!lastTs) lastTs = ts;
-      const dt = Math.min(0.1, (ts - lastTs) / 1000);
-      lastTs = ts;
+      if (!lastFrameTs) lastFrameTs = ts;
+      const dt = Math.min(0.1, (ts - lastFrameTs) / 1000);
+      lastFrameTs = ts;
+
+      let needRedraw = false;
+
       if (state.isPlaying) {
-        const prev = state.currentTime;
-        state.currentTime = Math.min(getEndTime(), state.currentTime + dt * state.playbackSpeed);
-        if (prev < 0 && state.currentTime >= 0) playBeep(1046, 480, 0.16);
-        if (state.currentTime >= getEndTime()) {
+        const prevTime = state.currentTime;
+        const endT = getEndTime();
+        state.currentTime += dt * state.playbackSpeed;
+
+        if (state.currentTime >= endT) {
+          state.currentTime = endT;
           state.isPlaying = false;
           document.getElementById('play-pause-btn').textContent = '▶';
-          updateCardsAndHud();
+          showToast(state.appMode === 'start' ? 'スタート後1分が経過したため停止しました' : '全艇がフィニッシュしたため停止しました');
         }
-        renderMap(); renderShiftGraph();
-        if (ts - lastUiTs >= 220) { updateCardsAndHud(); lastUiTs = ts; }
-      } else {
-        renderMap();
+
+        // 記録連動カウントダウン通知音
+        if (state.appMode !== 'run') {
+          const prevWhole = Math.ceil(-prevTime);
+          const currWhole = Math.ceil(-state.currentTime);
+          if (prevTime < 0 && state.currentTime >= 0) {
+            playBeep(1046, 520, 0.18);
+          } else if (currWhole !== prevWhole && currWhole > 0) {
+            if (currWhole === 60 || currWhole === 30) {
+              playBeep(880, 200, 0.12);
+            } else if (currWhole <= 10 && currWhole >= 1 && state.playbackSpeed <= 2) {
+              playBeep(660, 105, 0.10);
+            } else if ((currWhole === 10 || currWhole === 5) && state.playbackSpeed > 2) {
+              playBeep(660, 105, 0.10);
+            }
+          }
+        }
+        needRedraw = true;
       }
+
+      // 一時停止中もOCS艇の黄色点滅を継続
+      const blinkPhase = Math.floor(performance.now() / 380) % 2;
+      if (blinkPhase !== lastBlinkPhase && state.boats.some(b => isBoatOcs(b, state.currentTime))) {
+        lastBlinkPhase = blinkPhase;
+        needRedraw = true;
+      }
+
+      if (needRedraw) {
+        renderMap();
+        renderShiftGraph();
+      }
+
+      if (ts - lastUiUpdateTs >= 220 && state.isPlaying) {
+        updateCardsAndHud();
+        lastUiUpdateTs = ts;
+      }
+
       requestAnimationFrame(animate);
     }
 
     window.onload = function () {
       loadSharedConfig();
-      state.panelOpen = window.innerWidth > 768;
-      document.getElementById('side-panel').classList.toggle('closed', !state.panelOpen);
+      setPanelOpen(window.innerWidth > 768);
       bindEvents();
       const params = new URLSearchParams(window.location.search);
       const sParam = params.get('session');
