@@ -987,6 +987,19 @@
               rn.recallPhase = 1; rn.leg = 0.5;
               if (state.recallRule === '360' || state.recallRule === '720') {
                 rn.spinAccum = 0; rn.spinTarget = state.recallRule === '720' ? 736 : 368;
+              } else if (state.recallRule === 'I') {
+                const pMk = state.marks.Pin, rMk = state.marks.RC;
+                const lx = rMk.x - pMk.x, ly = rMk.y - pMk.y;
+                const lLen = Math.hypot(lx, ly) || 1;
+                const txU = lx / lLen, tyU = ly / lLen;
+                const nxU = -tyU, nyU = txU;
+                rn.spinTarget = 0;
+                rn.recallWpts = [
+                  { x: pMk.x - txU * 6.5 + nxU * 3.5, y: pMk.y - tyU * 6.5 + nyU * 3.5 },
+                  { x: pMk.x - txU * 7.0 - nxU * 5.8, y: pMk.y - tyU * 7.0 - nyU * 5.8 },
+                  { x: pMk.x + txU * 6.0 - nxU * 4.6, y: pMk.y + tyU * 6.0 - nyU * 4.6 }
+                ];
+                rn.recallWpIdx = 0;
               } else {
                 rn.spinTarget = 0; rn.recallWpts = [{ x: -17, y: -4.6 }, { x: -12.5, y: -4.2 }]; rn.recallWpIdx = 0;
               }
@@ -1095,20 +1108,166 @@
       };
     }
 
-    function isBoatOcs(boat, tNow) {
-      if (state.appMode === 'run') return false;
-      const pt = getPtAt(boat, tNow);
+    /**
+     * 艇ごとの実際の航跡データから、OCS有無とペナルティ履行完了時刻を個別に解析・キャッシュする
+     */
+    function getBoatRecallCache(boat) {
       const bowM = Number.isFinite(boat.bowOffsetM) ? boat.bowOffsetM : state.bowOffsetM;
-      if (tNow < 0) {
-        return pt ? getStartLineDistance(pt.x, pt.y, pt.hdg, bowM) < 0 : false;
+      const rule = state.recallRule || '360';
+      const pMk = state.marks.Pin, rMk = state.marks.RC;
+      const cacheKey = `${rule}_${bowM}_${pMk.x}_${pMk.y}_${rMk.x}_${rMk.y}`;
+      if (boat._recallCache && boat._recallCache.key === cacheKey) {
+        return boat._recallCache;
       }
+
+      const path = boat.path || [];
+      const lx = rMk.x - pMk.x, ly = rMk.y - pMk.y;
+      const lineLen = Math.hypot(lx, ly) || 1;
+      const txU = lx / lineLen, tyU = ly / lineLen;
+      const getAlong = (x, y) => (x - pMk.x) * txU + (y - pMk.y) * tyU;
+
+      // スタート前1分以内（-60s〜0s）にラインを越えた最初の時刻（I旗・Z旗・U旗用）
+      let brokeLastMinT = null;
+      for (let i = 0; i < path.length; i++) {
+        const pt = path[i];
+        if (pt.t < -60) continue;
+        if (pt.t > 0) break;
+        const dB = getStartLineDistance(pt.x, pt.y, pt.hdg, bowM);
+        const al = getAlong(pt.x, pt.y);
+        if (dB < 0 && al >= -2 && al <= lineLen + 2) {
+          brokeLastMinT = pt.t;
+          break;
+        }
+      }
+
+      // スタート信号（T=0）時点でのOCS判定
       const pt0 = getPtAt(boat, 0);
-      const wasOcs = pt0 ? getStartLineDistance(pt0.x, pt0.y, pt0.hdg, bowM) < 0 : false;
-      if (!wasOcs) return false;
-      if (!state.simPenaltyMode) return true;
-      if (state.recallRule === 'U') return true;
-      if (state.recallRule === '720') return tNow < 19.0;
-      return tNow < 11.5;
+      const bowDist0 = pt0 ? getStartLineDistance(pt0.x, pt0.y, pt0.hdg, bowM) : 10;
+      const wasOcsAtT0 = bowDist0 < 0;
+      const zPenalty = rule === 'Z' && (brokeLastMinT !== null || wasOcsAtT0);
+      const ufdDisq = rule === 'U' && (brokeLastMinT !== null || wasOcsAtT0);
+      const needsRecallAction = (rule === 'I' || rule === 'U') ? (brokeLastMinT !== null || wasOcsAtT0) : wasOcsAtT0;
+
+      // その艇自身が実際にペナルティ（回転またはライン復帰）を完了した時刻を検出
+      let penaltyClearedT = null;
+      if (needsRecallAction && rule !== 'U') {
+        const hullLenM = Math.max(2.35, bowM + 1.15);
+        const sternOffsetM = hullLenM - bowM;
+
+        if (rule === '360' || rule === '720') {
+          const reqTurn = rule === '720' ? 690 : 345;
+          const winSec = rule === '720' ? 45 : 25;
+          const startIdx = path.findIndex(p => p.t >= 0);
+          if (startIdx >= 0) {
+            const cumHdg = [0];
+            const times = [path[startIdx].t];
+            for (let i = startIdx + 1; i < path.length; i++) {
+              const p = path[i];
+              if (p.t > 120) break;
+              const dHdg = angleDiff(p.hdg, path[i - 1].hdg);
+              const nextCum = cumHdg[cumHdg.length - 1] + dHdg;
+              cumHdg.push(nextCum);
+              times.push(p.t);
+
+              let minC = nextCum, maxC = nextCum;
+              for (let j = cumHdg.length - 1; j >= 0; j--) {
+                if (p.t - times[j] > winSec) break;
+                if (cumHdg[j] < minC) minC = cumHdg[j];
+                if (cumHdg[j] > maxC) maxC = cumHdg[j];
+              }
+              if ((nextCum - minC) >= reqTurn || (maxC - nextCum) >= reqTurn) {
+                penaltyClearedT = p.t;
+                break;
+              }
+            }
+          }
+        } else if (rule === 'I') {
+          let roundedOutsideEnd = false;
+          for (let i = 1; i < path.length; i++) {
+            const p1 = path[i];
+            if (p1.t <= 0) continue;
+            if (p1.t > 120) break;
+            const dBow = getStartLineDistance(p1.x, p1.y, p1.hdg, bowM);
+            const dStern = getStartLineDistance(p1.x, p1.y, p1.hdg, -sternOffsetM);
+            const al = getAlong(p1.x, p1.y);
+            if ((al < -0.5 || al > lineLen + 0.5) && dBow < 3.5) {
+              roundedOutsideEnd = true;
+            }
+            if (roundedOutsideEnd && dBow >= 0.15 && dStern >= 0.15) {
+              penaltyClearedT = p1.t;
+              break;
+            }
+          }
+        } else {
+          for (let i = 1; i < path.length; i++) {
+            const p1 = path[i];
+            if (p1.t <= 0) continue;
+            if (p1.t > 110) break;
+            const dBow = getStartLineDistance(p1.x, p1.y, p1.hdg, bowM);
+            const dStern = getStartLineDistance(p1.x, p1.y, p1.hdg, -sternOffsetM);
+            if (dBow >= 0.15 && dStern >= 0.15) {
+              penaltyClearedT = p1.t;
+              break;
+            }
+          }
+        }
+      }
+
+      boat._recallCache = {
+        key: cacheKey,
+        bowM,
+        rule,
+        brokeLastMinT,
+        wasOcsAtT0,
+        needsRecallAction,
+        penaltyClearedT,
+        zPenalty,
+        ufdDisq
+      };
+      return boat._recallCache;
+    }
+
+    function getBoatStartState(boat, tNow) {
+      const cache = getBoatRecallCache(boat);
+      if (state.appMode === 'run') {
+        return { isOcsNow: false, penaltyCleared: false, penaltyClearedT: null, zPenalty: false, ufdDisq: false, rule: cache.rule };
+      }
+      if (tNow < 0) {
+        const pt = getPtAt(boat, tNow);
+        const bowOver = pt ? getStartLineDistance(pt.x, pt.y, pt.hdg, cache.bowM) < 0 : false;
+        const latched = (cache.rule === 'U' || cache.rule === 'I') && cache.brokeLastMinT !== null && tNow >= cache.brokeLastMinT;
+        return {
+          isOcsNow: bowOver || latched,
+          penaltyCleared: false,
+          penaltyClearedT: null,
+          zPenalty: cache.rule === 'Z' && cache.brokeLastMinT !== null && tNow >= cache.brokeLastMinT,
+          ufdDisq: cache.rule === 'U' && cache.brokeLastMinT !== null && tNow >= cache.brokeLastMinT,
+          rule: cache.rule
+        };
+      }
+      if (!cache.needsRecallAction) {
+        return {
+          isOcsNow: false,
+          penaltyCleared: false,
+          penaltyClearedT: null,
+          zPenalty: cache.zPenalty,
+          ufdDisq: false,
+          rule: cache.rule
+        };
+      }
+      const penaltyCleared = cache.penaltyClearedT !== null && tNow >= cache.penaltyClearedT;
+      return {
+        isOcsNow: !penaltyCleared,
+        penaltyCleared,
+        penaltyClearedT: cache.penaltyClearedT,
+        zPenalty: cache.zPenalty,
+        ufdDisq: cache.ufdDisq,
+        rule: cache.rule
+      };
+    }
+
+    function isBoatOcs(boat, tNow) {
+      return getBoatStartState(boat, tNow).isOcsNow;
     }
 
     function getDevColor(dev) {
@@ -1392,7 +1551,8 @@
       state.boats.forEach((b, idx) => {
         seen.add(b.id);
         const pt = getPtAt(b, state.currentTime) || { sog: 0, vmg: 0, axisDev: 0, hdg: 0, x: 0, y: 0 };
-        const ocs = isBoatOcs(b, state.currentTime);
+        const startState = getBoatStartState(b, state.currentTime);
+        const ocs = startState.isOcsNow;
         const vis = state.visibleBoatIds.has(b.id);
         const bowM = Number.isFinite(b.bowOffsetM) ? b.bowOffsetM : state.bowOffsetM;
         const startDist = getStartLineDistance(pt.x, pt.y, pt.hdg, bowM);
@@ -1448,9 +1608,30 @@
         const badge = card.querySelector('.boat-badge');
         badge.className = 'boat-badge';
         const isFin = b.finishTime !== null && state.currentTime >= b.finishTime && state.appMode !== 'start';
-        if (ocs) { badge.textContent = state.currentTime < 0 ? 'OCS警告' : 'OCS'; badge.classList.add('ocs'); }
-        else if (isFin) { badge.textContent = 'FIN'; badge.classList.add('fin'); }
-        else { badge.textContent = state.currentTime < 0 ? 'スタート前' : 'OK'; badge.classList.add('ok'); }
+        const isSpinRule = startState.rule === '360' || startState.rule === '720';
+        if (startState.ufdDisq) {
+          badge.textContent = 'UFD失格';
+          badge.classList.add('ocs');
+        } else if (ocs) {
+          if (pt.leg === 0.5) {
+            badge.textContent = isSpinRule ? `${startState.rule}°解消中` : '引き返し中';
+          } else {
+            badge.textContent = state.currentTime < 0 ? 'OCS警告' : 'OCS';
+          }
+          badge.classList.add('ocs');
+        } else if (isFin) {
+          badge.textContent = startState.zPenalty ? 'FIN (+20%)' : 'FIN';
+          badge.classList.add('fin');
+        } else if (startState.penaltyCleared && startState.penaltyClearedT !== null && state.currentTime <= startState.penaltyClearedT + 22) {
+          badge.textContent = isSpinRule ? `解消 (${startState.rule}°)` : `解消 (${startState.rule}旗)`;
+          badge.classList.add('ok');
+        } else if (startState.zPenalty) {
+          badge.textContent = 'Z旗 (+20%)';
+          badge.classList.add('ok');
+        } else {
+          badge.textContent = state.currentTime < 0 ? 'スタート前' : 'OK';
+          badge.classList.add('ok');
+        }
 
         const l1 = card.querySelector('.m-l1'), v1 = card.querySelector('.m-v1');
         const l2 = card.querySelector('.m-l2'), v2 = card.querySelector('.m-v2');
@@ -1470,7 +1651,7 @@
           v1.innerHTML = `<span style="color:${pt.axisDev >= 0 ? 'var(--green)' : 'var(--red)'};">${pt.axisDev >= 0 ? '+' : ''}${pt.axisDev.toFixed(1)}°</span>`;
           l2.textContent = 'SOG'; v2.textContent = `${pt.sog.toFixed(2)}kt`;
           l3.textContent = 'VMG'; v3.textContent = `${pt.vmg.toFixed(2)}kt`;
-          l4.textContent = '状態'; v4.textContent = isFin ? 'FIN' : '航走';
+          l4.textContent = '状態'; v4.textContent = ocs ? 'OCS' : (isFin ? 'FIN' : (startState.penaltyCleared ? '解消済' : '航走'));
         }
         list.appendChild(card);
       });
@@ -1681,6 +1862,13 @@
         if (isSandboxedPreviewEnvironment()) { e.preventDefault(); showToast(`GitHub Pages上では「${a.dataset.navTitle}」へ遷移します`); }
       }));
       window.addEventListener('resize', resizeCanvases);
+      window.addEventListener('storage', e => {
+        if (e.key === SHARED_CONFIG_KEY || e.key === REGISTRY_STORAGE_KEY) {
+          loadSharedConfig();
+          generateSimulationData(state.simPenaltyMode);
+          updateCardsAndHud(); renderMap(); renderShiftGraph();
+        }
+      });
       if (typeof ResizeObserver !== 'undefined') {
         const ro = new ResizeObserver(resizeCanvases);
         ro.observe(document.getElementById('map-stage'));
@@ -1696,7 +1884,11 @@
         const prev = state.currentTime;
         state.currentTime = Math.min(getEndTime(), state.currentTime + dt * state.playbackSpeed);
         if (prev < 0 && state.currentTime >= 0) playBeep(1046, 480, 0.16);
-        if (state.currentTime >= getEndTime()) { state.isPlaying = false; document.getElementById('play-pause-btn').textContent = '▶'; }
+        if (state.currentTime >= getEndTime()) {
+          state.isPlaying = false;
+          document.getElementById('play-pause-btn').textContent = '▶';
+          updateCardsAndHud();
+        }
         renderMap(); renderShiftGraph();
         if (ts - lastUiTs >= 220) { updateCardsAndHud(); lastUiTs = ts; }
       } else {
