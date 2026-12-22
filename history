@@ -484,6 +484,20 @@
       cursor: pointer;
       transition: border-color 0.14s ease, opacity 0.14s ease;
     }
+    .live-mode-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+    }
+    .live-mode-title { font-size: 11px; font-weight: 800; color: var(--text-sub); }
+    .live-mode-group { display: inline-flex; gap: 4px; padding: 2px; border-radius: 8px; background: var(--bg-input); border: 1px solid var(--border); }
+    .live-mode-btn { padding: 5px 11px; border-radius: 6px; border: none; background: transparent; color: var(--text-sub); font-size: 11px; font-weight: 800; cursor: pointer; }
+    .live-mode-btn.active { background: var(--accent); color: #051629; }
     .boat-card.focused { border-color: var(--accent); background: #132c4f; }
     .boat-card.hidden-boat { opacity: 0.45; }
     .boat-card-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
@@ -705,6 +719,14 @@
         </div>
 
         <div class="panel-body">
+          <div class="live-mode-bar">
+            <span class="live-mode-title">モード切替 <span id="live-mode-sub" style="color:var(--accent); font-size:10px;">(レース)</span></span>
+            <div class="live-mode-group" id="live-mode-group">
+              <button class="live-mode-btn" data-livemode="start" type="button">スタート</button>
+              <button class="live-mode-btn active" data-livemode="race" type="button">レース</button>
+            </div>
+          </div>
+
           <div class="shift-summary-box">
             <div><div class="ss-label">基準風軸</div><div id="sum-base-wind" class="ss-val">000°</div></div>
             <div><div class="ss-label">左海面シフト</div><div id="sum-left-shift" class="ss-val" style="color:var(--green);">+0.0°</div></div>
@@ -1022,7 +1044,16 @@
       }
 
       state.simEndTime = allFinished ? Math.ceil(lastFinishT + 3) : maxT;
-      state.boats = runners.map(rn => ({ id: rn.meta.id, loggerShort: rn.meta.loggerShort, sail: rn.meta.sail, skipper: rn.meta.skipper, color: rn.meta.color, finishTime: rn.finishTime, path: rn.path.filter(p => p.t <= state.simEndTime) }));
+      state.boats = runners.map(rn => ({
+        id: rn.meta.id,
+        loggerShort: rn.meta.loggerShort,
+        sail: rn.meta.sail,
+        skipper: rn.meta.skipper,
+        color: rn.meta.color,
+        bowOffsetM: rn.meta.bowOffsetM ?? state.bowOffsetM,
+        finishTime: rn.finishTime,
+        path: rn.path.filter(p => p.t <= state.simEndTime)
+      }));
       state.visibleBoatIds = new Set(state.boats.map(b => b.id));
       state.shiftTimeline = shiftTimeline.filter(s => s.t <= state.simEndTime);
       const sl = document.getElementById('time-slider');
@@ -1031,20 +1062,72 @@
 
     function getEndTime() { return state.appMode === 'start' ? 60 : state.simEndTime; }
 
+    function getStartLineDistance(x, y, headingDeg, bowOffsetM = state.bowOffsetM) {
+      const hRad = headingDeg * Math.PI / 180;
+      const bowX = x + Math.sin(hRad) * bowOffsetM;
+      const bowY = y + Math.cos(hRad) * bowOffsetM;
+      const p = state.marks.Pin, r = state.marks.RC;
+      const lx = r.x - p.x, ly = r.y - p.y;
+      const len = Math.hypot(lx, ly) || 1;
+      const nx = -ly / len, ny = lx / len;
+      return -((bowX - p.x) * nx + (bowY - p.y) * ny);
+    }
+
     function getPtAt(boat, t) {
       const p = boat.path;
       if (!p.length) return null;
       const c = Math.max(p[0].t, Math.min(p[p.length - 1].t, t));
-      const idx = Math.max(0, Math.min(p.length - 1, Math.floor((c - p[0].t) / 0.5)));
-      return p[idx];
+      const idxFloat = (c - p[0].t) / 0.5;
+      const i0 = Math.max(0, Math.min(p.length - 1, Math.floor(idxFloat)));
+      const i1 = Math.min(p.length - 1, i0 + 1);
+      const f = idxFloat - i0;
+      const a = p[i0], b = p[i1];
+      return {
+        t: c,
+        x: a.x + (b.x - a.x) * f,
+        y: a.y + (b.y - a.y) * f,
+        hdg: steerAngle(a.hdg, b.hdg, Math.abs(angleDiff(b.hdg, a.hdg)) * f),
+        sog: a.sog + (b.sog - a.sog) * f,
+        vmg: a.vmg + (b.vmg - a.vmg) * f,
+        wind: steerAngle(a.wind, b.wind, Math.abs(angleDiff(b.wind, a.wind)) * f),
+        axisDev: a.axisDev + (b.axisDev - a.axisDev) * f,
+        leg: a.leg
+      };
     }
 
     function isBoatOcs(boat, tNow) {
-      if (state.appMode === 'run' || tNow < 0) return false;
-      if (!state.simPenaltyMode) return boat.id === state.boats[0]?.id && state.recallRule !== 'U' ? false : boat.id === state.boats[0]?.id;
-      if (boat.id !== state.boats[0]?.id) return false;
+      if (state.appMode === 'run') return false;
+      const pt = getPtAt(boat, tNow);
+      const bowM = Number.isFinite(boat.bowOffsetM) ? boat.bowOffsetM : state.bowOffsetM;
+      if (tNow < 0) {
+        return pt ? getStartLineDistance(pt.x, pt.y, pt.hdg, bowM) < 0 : false;
+      }
+      const pt0 = getPtAt(boat, 0);
+      const wasOcs = pt0 ? getStartLineDistance(pt0.x, pt0.y, pt0.hdg, bowM) < 0 : false;
+      if (!wasOcs) return false;
+      if (!state.simPenaltyMode) return true;
       if (state.recallRule === 'U') return true;
+      if (state.recallRule === '720') return tNow < 19.0;
       return tNow < 11.5;
+    }
+
+    function getDevColor(dev) {
+      const v = Math.max(-1, Math.min(1, dev / 12));
+      if (v >= 0) {
+        return `rgb(${Math.round(148 + (52 - 148) * v)},${Math.round(163 + (211 - 163) * v)},${Math.round(184 + (153 - 184) * v)})`;
+      }
+      const k = -v;
+      return `rgb(${Math.round(148 + (248 - 148) * k)},${Math.round(163 + (113 - 163) * k)},${Math.round(184 + (113 - 184) * k)})`;
+    }
+
+    function getSogColor(sog) {
+      const t = Math.max(0, Math.min(1, (sog - 2.0) / 3.6));
+      if (t < 0.5) {
+        const k = t * 2;
+        return `rgb(${Math.round(96 + (52 - 96) * k)},${Math.round(165 + (211 - 165) * k)},${Math.round(250 + (153 - 250) * k)})`;
+      }
+      const k = (t - 0.5) * 2;
+      return `rgb(${Math.round(52 + (248 - 52) * k)},${Math.round(211 + (113 - 211) * k)},${Math.round(153 + (113 - 153) * k)})`;
     }
 
     function worldToScreen(wx, wy) {
@@ -1080,39 +1163,166 @@
 
     function renderMap() {
       seaCtx.clearRect(0, 0, seaW, seaH);
+      const ppm = state.basePixelsPerMeter * state.zoom;
+
+      // 距離グリッド（最大100倍時は0.5m刻み）
+      let step = 50;
+      if (ppm >= 90) step = 0.5;
+      else if (ppm >= 40) step = 1;
+      else if (ppm >= 18) step = 2;
+      else if (ppm >= 8) step = 5;
+      else if (ppm >= 4) step = 10;
+      else if (ppm >= 1.8) step = 20;
+      const tl = screenToWorld(0, 0), br = screenToWorld(seaW, seaH);
+      seaCtx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+      seaCtx.lineWidth = 1;
+      seaCtx.beginPath();
+      for (let x = Math.floor(tl.wx / step) * step; x <= Math.ceil(br.wx / step) * step; x += step) {
+        const { sx } = worldToScreen(x, 0);
+        seaCtx.moveTo(sx, 0); seaCtx.lineTo(sx, seaH);
+      }
+      for (let y = Math.floor(br.wy / step) * step; y <= Math.ceil(tl.wy / step) * step; y += step) {
+        const { sy } = worldToScreen(0, y);
+        seaCtx.moveTo(0, sy); seaCtx.lineTo(seaW, sy);
+      }
+      seaCtx.stroke();
+
+      // 基準風軸破線
+      const midX = (state.marks.Pin.x + state.marks.RC.x) * 0.5;
+      const midY = (state.marks.Pin.y + state.marks.RC.y) * 0.5;
+      const wRad = state.baseWindDir * Math.PI / 180;
+      const pA = worldToScreen(midX - Math.sin(wRad) * 80, midY - Math.cos(wRad) * 80);
+      const pB = worldToScreen(midX + Math.sin(wRad) * 520, midY + Math.cos(wRad) * 520);
+      seaCtx.save();
+      seaCtx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+      seaCtx.lineWidth = 1.3;
+      seaCtx.setLineDash([7, 7]);
+      seaCtx.beginPath(); seaCtx.moveTo(pA.sx, pA.sy); seaCtx.lineTo(pB.sx, pB.sy); seaCtx.stroke();
+      seaCtx.restore();
+
+      // スタート・ゲート・フィニッシュライン＆レイライン
       const p = state.marks.Pin, r = state.marks.RC;
       if (p.active && r.active) {
         const sp = worldToScreen(p.x, p.y), sr = worldToScreen(r.x, r.y);
         seaCtx.save(); seaCtx.strokeStyle = 'rgba(241,245,249,0.72)'; seaCtx.lineWidth = 2; seaCtx.setLineDash([6, 5]);
         seaCtx.beginPath(); seaCtx.moveTo(sp.sx, sp.sy); seaCtx.lineTo(sr.sx, sr.sy); seaCtx.stroke(); seaCtx.restore();
       }
+      if (state.appMode !== 'start') {
+        const m4s = state.marks['4S'], m4p = state.marks['4P'];
+        if (m4s.active && m4p.active) {
+          const s1 = worldToScreen(m4s.x, m4s.y), s2 = worldToScreen(m4p.x, m4p.y);
+          seaCtx.save(); seaCtx.strokeStyle = 'rgba(192,132,252,0.65)'; seaCtx.lineWidth = 2; seaCtx.setLineDash([5, 5]);
+          seaCtx.beginPath(); seaCtx.moveTo(s1.sx, s1.sy); seaCtx.lineTo(s2.sx, s2.sy); seaCtx.stroke(); seaCtx.restore();
+        }
+        const fp = state.marks.FP, fb = state.marks.FB;
+        if (fp.active && fb.active) {
+          const f1 = worldToScreen(fp.x, fp.y), f2 = worldToScreen(fb.x, fb.y);
+          seaCtx.save(); seaCtx.strokeStyle = 'rgba(52,211,153,0.78)'; seaCtx.lineWidth = 2; seaCtx.setLineDash([5, 4]);
+          seaCtx.beginPath(); seaCtx.moveTo(f1.sx, f1.sy); seaCtx.lineTo(f2.sx, f2.sy); seaCtx.stroke(); seaCtx.restore();
+        }
+        const m1 = state.marks.M1;
+        if (m1.active) {
+          const tRad = state.baseTackAngle * Math.PI / 180;
+          const sm1 = worldToScreen(m1.x, m1.y);
+          const sl = worldToScreen(m1.x + Math.sin(wRad + Math.PI - tRad) * 280, m1.y + Math.cos(wRad + Math.PI - tRad) * 280);
+          const sr2 = worldToScreen(m1.x + Math.sin(wRad + Math.PI + tRad) * 280, m1.y + Math.cos(wRad + Math.PI + tRad) * 280);
+          seaCtx.save(); seaCtx.lineWidth = 1.2; seaCtx.setLineDash([4, 6]);
+          seaCtx.strokeStyle = 'rgba(248,113,113,0.34)'; seaCtx.beginPath(); seaCtx.moveTo(sm1.sx, sm1.sy); seaCtx.lineTo(sl.sx, sl.sy); seaCtx.stroke();
+          seaCtx.strokeStyle = 'rgba(52,211,153,0.34)'; seaCtx.beginPath(); seaCtx.moveTo(sm1.sx, sm1.sy); seaCtx.lineTo(sr2.sx, sr2.sy); seaCtx.stroke();
+          seaCtx.restore();
+        }
+      }
+
       const trailStart = state.trailDurationSec === null ? state.simStartTime : state.currentTime - state.trailDurationSec;
       const blinkOn = Math.floor(performance.now() / 380) % 2 === 0;
+      const hasFocus = Boolean(state.focusedBoatId);
 
+      // 航跡描画
       state.boats.forEach(boat => {
         if (!state.visibleBoatIds.has(boat.id)) return;
+        const isFocused = boat.id === state.focusedBoatId;
+        const alphaBase = hasFocus && !isFocused ? 0.22 : 0.92;
         const path = boat.path;
         for (let i = 1; i < path.length; i++) {
           const p1 = path[i];
           if (p1.t > state.currentTime) break;
           if (p1.t < trailStart) continue;
           const s0 = worldToScreen(path[i - 1].x, path[i - 1].y), s1 = worldToScreen(p1.x, p1.y);
-          seaCtx.strokeStyle = state.colorMode === 'boat' ? boat.color : (p1.axisDev >= 0 ? '#34d399' : '#f87171');
-          seaCtx.lineWidth = boat.id === state.focusedBoatId ? 3.5 : 2.2;
+          const ageFrac = state.trailDurationSec === null ? 1 : Math.max(0.14, (p1.t - trailStart) / Math.max(1, state.trailDurationSec));
+          let col = boat.color;
+          if (state.colorMode === 'axis') {
+            col = (p1.leg === 0.5 || p1.leg === 2 || p1.leg === 3 || p1.leg === 4 || p1.leg === 5 || p1.leg === 6 || p1.leg === 8) ? '#e2e8f0' : getDevColor(p1.axisDev);
+          } else if (state.colorMode === 'sog') {
+            col = getSogColor(p1.sog);
+          }
+          seaCtx.save();
+          seaCtx.globalAlpha = alphaBase * ageFrac;
+          seaCtx.strokeStyle = col;
+          seaCtx.lineWidth = isFocused ? 3.5 : 2.2;
+          seaCtx.lineCap = 'round';
           seaCtx.beginPath(); seaCtx.moveTo(s0.sx, s0.sy); seaCtx.lineTo(s1.sx, s1.sy); seaCtx.stroke();
+          seaCtx.restore();
         }
+      });
+
+      // 艇ハル（高倍率時は実寸＆セール開き描画）＋セールナンバー
+      state.boats.forEach(boat => {
+        if (!state.visibleBoatIds.has(boat.id)) return;
         const pt = getPtAt(boat, state.currentTime);
         if (!pt) return;
+        const isFocused = boat.id === state.focusedBoatId;
         const { sx, sy } = worldToScreen(pt.x, pt.y);
         const ocs = isBoatOcs(boat, state.currentTime);
+        const bowM = Number.isFinite(boat.bowOffsetM) ? boat.bowOffsetM : state.bowOffsetM;
+        const hullScale = isFocused ? 1.22 : 1.0;
+        const iconF = 10.5 * hullScale, iconB = 8.5 * hullScale, iconW = 4.8 * hullScale;
+        const hullLenM = Math.max(2.35, bowM + 1.15);
+        const realF = bowM * ppm, realB = (hullLenM - bowM) * ppm, realW = (hullLenM * 0.24) * ppm;
+        const blend = Math.max(0, Math.min(1, ((realF + realB) - (iconF + iconB)) / 24));
+        const frontLen = iconF + (realF - iconF) * blend;
+        const backLen = iconB + (realB - iconB) * blend;
+        const halfW = iconW + (realW - iconW) * blend;
+        const midY = (-frontLen + backLen) * 0.35;
+
+        seaCtx.save();
+        seaCtx.globalAlpha = hasFocus && !isFocused ? 0.35 : 1.0;
         seaCtx.save();
         seaCtx.translate(sx, sy); seaCtx.rotate(pt.hdg * Math.PI / 180);
-        seaCtx.fillStyle = boat.color; seaCtx.strokeStyle = (ocs && blinkOn) ? '#facc15' : '#06111f'; seaCtx.lineWidth = 2;
-        seaCtx.beginPath(); seaCtx.moveTo(0, -10); seaCtx.lineTo(5, 8); seaCtx.lineTo(-5, 8); seaCtx.closePath(); seaCtx.fill(); seaCtx.stroke();
+        seaCtx.fillStyle = boat.color;
+        seaCtx.strokeStyle = (ocs && blinkOn) ? '#facc15' : '#06111f';
+        seaCtx.lineWidth = (ocs && blinkOn) ? 2.6 : 1.6;
+        seaCtx.beginPath();
+        seaCtx.moveTo(0, -frontLen);
+        seaCtx.quadraticCurveTo(halfW * 1.12, midY - (frontLen + backLen) * 0.22, halfW * 0.86, backLen);
+        seaCtx.lineTo(-halfW * 0.86, backLen);
+        seaCtx.quadraticCurveTo(-halfW * 1.12, midY - (frontLen + backLen) * 0.22, 0, -frontLen);
+        seaCtx.closePath(); seaCtx.fill(); seaCtx.stroke();
+
+        if (blend > 0.35) {
+          const mastY = -frontLen + (frontLen + backLen) * 0.26;
+          const boomLen = (frontLen + backLen) * 0.58;
+          const relWind = angleDiff(pt.wind, pt.hdg);
+          const sailSide = relWind >= 0 ? -1 : 1;
+          const openRad = (Math.min(78, Math.max(14, (Math.abs(relWind) / 180) * 80)) * sailSide) * Math.PI / 180;
+          seaCtx.strokeStyle = 'rgba(255,255,255,0.92)';
+          seaCtx.lineWidth = Math.max(1.6, halfW * 0.14);
+          seaCtx.beginPath();
+          seaCtx.moveTo(0, mastY);
+          seaCtx.quadraticCurveTo(Math.sin(openRad) * boomLen * 0.52 + sailSide * halfW * 0.3, mastY + Math.cos(openRad) * boomLen * 0.45, Math.sin(openRad) * boomLen, mastY + Math.cos(openRad) * boomLen);
+          seaCtx.stroke();
+          seaCtx.fillStyle = '#071426'; seaCtx.strokeStyle = '#ffffff'; seaCtx.lineWidth = 1.3;
+          seaCtx.beginPath(); seaCtx.arc(0, 0, Math.max(2.2, Math.min(4.2, halfW * 0.22)), 0, Math.PI * 2); seaCtx.fill(); seaCtx.stroke();
+        }
         seaCtx.restore();
-        seaCtx.font = '800 10.5px Inter, sans-serif';
+
+        const labelOffX = Math.max(12, halfW + 7);
+        seaCtx.font = isFocused ? '900 11.5px Inter, sans-serif' : '800 10.5px Inter, sans-serif';
+        seaCtx.textAlign = 'left'; seaCtx.textBaseline = 'middle';
+        seaCtx.lineWidth = 3.2; seaCtx.strokeStyle = 'rgba(7,20,38,0.92)';
+        seaCtx.strokeText(boat.sail, sx + labelOffX, sy);
         seaCtx.fillStyle = (ocs && blinkOn) ? '#facc15' : '#ffffff';
-        seaCtx.fillText(boat.sail, sx + 12, sy + 3);
+        seaCtx.fillText(boat.sail, sx + labelOffX, sy);
+        seaCtx.restore();
       });
 
       MARK_ORDER.forEach(id => {
@@ -1120,9 +1330,14 @@
         if (!m || !m.active) return;
         if (state.appMode === 'start' && id !== 'Pin' && id !== 'RC') return;
         const { sx, sy } = worldToScreen(m.x, m.y);
-        seaCtx.fillStyle = m.color; seaCtx.strokeStyle = '#fff'; seaCtx.lineWidth = 2;
-        seaCtx.beginPath(); seaCtx.arc(sx, sy, 6.5, 0, Math.PI * 2); seaCtx.fill(); seaCtx.stroke();
-        seaCtx.font = '800 11px Inter, sans-serif'; seaCtx.fillStyle = '#f8fafc'; seaCtx.fillText(m.label, sx - 10, sy - 10);
+        seaCtx.save();
+        seaCtx.fillStyle = m.color; seaCtx.strokeStyle = '#fff'; seaCtx.lineWidth = 2.2;
+        if (m.shape === 'square') { seaCtx.beginPath(); seaCtx.rect(sx - 6.5, sy - 6.5, 13, 13); seaCtx.fill(); seaCtx.stroke(); }
+        else { seaCtx.beginPath(); seaCtx.arc(sx, sy, 6.8, 0, Math.PI * 2); seaCtx.fill(); seaCtx.stroke(); }
+        seaCtx.font = '800 11px Inter, sans-serif'; seaCtx.textAlign = 'center'; seaCtx.textBaseline = 'bottom';
+        seaCtx.lineWidth = 3; seaCtx.strokeStyle = 'rgba(7,20,38,0.9)'; seaCtx.strokeText(m.label, sx, sy - 10);
+        seaCtx.fillStyle = '#f8fafc'; seaCtx.fillText(m.label, sx, sy - 10);
+        seaCtx.restore();
       });
     }
 
@@ -1130,12 +1345,21 @@
       shiftCtx.clearRect(0, 0, shiftW, shiftH);
       const midY = shiftH * 0.5;
       shiftCtx.strokeStyle = 'rgba(148,163,184,0.25)';
+      shiftCtx.lineWidth = 1;
       shiftCtx.beginPath(); shiftCtx.moveTo(0, midY); shiftCtx.lineTo(shiftW, midY); shiftCtx.stroke();
-      const span = Math.max(1, getEndTime() - state.simStartTime);
+      const endT = getEndTime();
+      const span = Math.max(1, endT - state.simStartTime);
       const tToX = t => ((t - state.simStartTime) / span) * shiftW;
-      shiftCtx.strokeStyle = '#34d399'; shiftCtx.beginPath();
-      state.shiftTimeline.forEach((s, i) => { const x = tToX(s.t), y = midY - s.left * 1.2; if (i === 0) shiftCtx.moveTo(x, y); else shiftCtx.lineTo(x, y); });
+      const degToY = d => midY - Math.max(-10, Math.min(10, d)) * (shiftH * 0.042);
+
+      shiftCtx.strokeStyle = 'rgba(52,211,153,0.85)'; shiftCtx.lineWidth = 1.5; shiftCtx.beginPath();
+      state.shiftTimeline.forEach((s, i) => { if (s.t > endT) return; const x = tToX(s.t), y = degToY(s.left); if (i === 0) shiftCtx.moveTo(x, y); else shiftCtx.lineTo(x, y); });
       shiftCtx.stroke();
+
+      shiftCtx.strokeStyle = 'rgba(248,113,113,0.85)'; shiftCtx.beginPath();
+      state.shiftTimeline.forEach((s, i) => { if (s.t > endT) return; const x = tToX(s.t), y = degToY(s.right); if (i === 0) shiftCtx.moveTo(x, y); else shiftCtx.lineTo(x, y); });
+      shiftCtx.stroke();
+
       const cx = tToX(state.currentTime);
       shiftCtx.strokeStyle = '#38bdf8'; shiftCtx.lineWidth = 2;
       shiftCtx.beginPath(); shiftCtx.moveTo(cx, 0); shiftCtx.lineTo(cx, shiftH); shiftCtx.stroke();
@@ -1155,45 +1379,137 @@
       const wL = angleDiff(trueLocalWind(-85, 190, state.currentTime), state.baseWindDir);
       const wR = angleDiff(trueLocalWind(85, 190, state.currentTime), state.baseWindDir);
       document.getElementById('sum-base-wind').textContent = `${String(Math.round(state.baseWindDir)).padStart(3, '0')}°`;
-      document.getElementById('sum-left-shift').textContent = `${wL >= 0 ? '+' : ''}${wL.toFixed(1)}°`;
-      document.getElementById('sum-right-shift').textContent = `${wR >= 0 ? '+' : ''}${wR.toFixed(1)}°`;
+      const slEl = document.getElementById('sum-left-shift'), srEl = document.getElementById('sum-right-shift');
+      slEl.textContent = `${wL >= 0 ? '+' : ''}${wL.toFixed(1)}°`; slEl.style.color = wL >= 0 ? 'var(--green)' : 'var(--red)';
+      srEl.textContent = `${wR >= 0 ? '+' : ''}${wR.toFixed(1)}°`; srEl.style.color = wR >= 0 ? 'var(--green)' : 'var(--red)';
 
+      // 再生中でもチェック操作が途切れないよう既存カードDOMを再利用
       const list = document.getElementById('boat-cards-list');
-      list.innerHTML = '';
+      const existing = new Map();
+      Array.from(list.children).forEach(el => { if (el.dataset.boatId) existing.set(el.dataset.boatId, el); else el.remove(); });
+      const seen = new Set();
+
       state.boats.forEach((b, idx) => {
-        const pt = getPtAt(b, state.currentTime) || { sog: 0, vmg: 0, axisDev: 0 };
+        seen.add(b.id);
+        const pt = getPtAt(b, state.currentTime) || { sog: 0, vmg: 0, axisDev: 0, hdg: 0, x: 0, y: 0 };
         const ocs = isBoatOcs(b, state.currentTime);
         const vis = state.visibleBoatIds.has(b.id);
-        const card = document.createElement('div');
-        card.className = `boat-card${state.focusedBoatId === b.id ? ' focused' : ''}${vis ? '' : ' hidden-boat'}`;
-        card.innerHTML = `
-          <div class="boat-card-top">
-            <div class="boat-id-row">
-              <input class="boat-chk" type="checkbox" ${vis ? 'checked' : ''} />
-              <span class="boat-rank">#${idx + 1}</span>
-              <span class="boat-logger-tag">${b.loggerShort}</span>
-              <span class="boat-dot" style="background:${b.color};"></span>
-              <span class="boat-sail${ocs ? ' ocs-blink' : ''}">${b.sail}</span>
-              <span class="boat-skipper">${b.skipper}</span>
+        const bowM = Number.isFinite(b.bowOffsetM) ? b.bowOffsetM : state.bowOffsetM;
+        const startDist = getStartLineDistance(pt.x, pt.y, pt.hdg, bowM);
+
+        let card = existing.get(b.id);
+        if (!card) {
+          card = document.createElement('div');
+          card.className = 'boat-card';
+          card.dataset.boatId = b.id;
+          card.innerHTML = `
+            <div class="boat-card-top">
+              <div class="boat-id-row">
+                <input class="boat-chk" type="checkbox" aria-label="${b.sail} 表示切替" />
+                <span class="boat-rank"></span>
+                <span class="boat-logger-tag"></span>
+                <span class="boat-dot"></span>
+                <span class="boat-sail"></span>
+                <span class="boat-skipper"></span>
+              </div>
+              <span class="boat-badge"></span>
             </div>
-            <span class="boat-badge${ocs ? ' ocs' : ''}">${ocs ? 'OCS' : 'OK'}</span>
-          </div>
-          <div class="boat-metrics">
-            <div><div class="m-label">偏差</div><div class="m-val">${pt.axisDev >= 0 ? '+' : ''}${pt.axisDev.toFixed(1)}°</div></div>
-            <div><div class="m-label">SOG</div><div class="m-val">${pt.sog.toFixed(2)}kt</div></div>
-            <div><div class="m-label">VMG</div><div class="m-val">${pt.vmg.toFixed(2)}kt</div></div>
-            <div><div class="m-label">状態</div><div class="m-val">${b.finishTime !== null && state.currentTime >= b.finishTime ? 'FIN' : '航走'}</div></div>
-          </div>`;
+            <div class="boat-metrics">
+              <div><div class="m-label m-l1"></div><div class="m-val m-v1"></div></div>
+              <div><div class="m-label m-l2"></div><div class="m-val m-v2"></div></div>
+              <div><div class="m-label m-l3"></div><div class="m-val m-v3"></div></div>
+              <div><div class="m-label m-l4"></div><div class="m-val m-v4"></div></div>
+            </div>`;
+          const chk = card.querySelector('.boat-chk');
+          chk.addEventListener('click', e => e.stopPropagation());
+          chk.addEventListener('change', e => {
+            if (e.target.checked) state.visibleBoatIds.add(b.id); else state.visibleBoatIds.delete(b.id);
+            card.classList.toggle('hidden-boat', !e.target.checked);
+            updateAllChk(); renderMap();
+          });
+          card.addEventListener('click', () => {
+            state.focusedBoatId = state.focusedBoatId === b.id ? null : b.id;
+            updateCardsAndHud(); renderMap();
+          });
+        }
+
+        card.classList.toggle('focused', state.focusedBoatId === b.id);
+        card.classList.toggle('hidden-boat', !vis);
         const chk = card.querySelector('.boat-chk');
-        chk.addEventListener('click', e => e.stopPropagation());
-        chk.addEventListener('change', e => {
-          if (e.target.checked) state.visibleBoatIds.add(b.id); else state.visibleBoatIds.delete(b.id);
-          updateAllChk(); renderMap();
-        });
-        card.addEventListener('click', () => { state.focusedBoatId = state.focusedBoatId === b.id ? null : b.id; updateCardsAndHud(); renderMap(); });
+        if (chk.checked !== vis) chk.checked = vis;
+        card.querySelector('.boat-rank').textContent = `#${idx + 1}`;
+        card.querySelector('.boat-logger-tag').textContent = b.loggerShort;
+        card.querySelector('.boat-dot').style.background = b.color;
+        const sailEl = card.querySelector('.boat-sail');
+        sailEl.textContent = b.sail;
+        sailEl.classList.toggle('ocs-blink', ocs);
+        card.querySelector('.boat-skipper').textContent = b.skipper;
+
+        const badge = card.querySelector('.boat-badge');
+        badge.className = 'boat-badge';
+        const isFin = b.finishTime !== null && state.currentTime >= b.finishTime && state.appMode !== 'start';
+        if (ocs) { badge.textContent = state.currentTime < 0 ? 'OCS警告' : 'OCS'; badge.classList.add('ocs'); }
+        else if (isFin) { badge.textContent = 'FIN'; badge.classList.add('fin'); }
+        else { badge.textContent = state.currentTime < 0 ? 'スタート前' : 'OK'; badge.classList.add('ok'); }
+
+        const l1 = card.querySelector('.m-l1'), v1 = card.querySelector('.m-v1');
+        const l2 = card.querySelector('.m-l2'), v2 = card.querySelector('.m-v2');
+        const l3 = card.querySelector('.m-l3'), v3 = card.querySelector('.m-v3');
+        const l4 = card.querySelector('.m-l4'), v4 = card.querySelector('.m-v4');
+
+        if (state.appMode === 'start') {
+          l1.textContent = 'スタート距離';
+          v1.innerHTML = startDist < 0
+            ? `<span style="color:${ocs ? 'var(--red)' : 'var(--green)'};">${ocs ? 'OCS ' : '通過 '}+${Math.abs(startDist).toFixed(1)}m</span>`
+            : `${startDist.toFixed(1)}m`;
+          l2.textContent = 'SOG'; v2.textContent = `${pt.sog.toFixed(2)}kt`;
+          l3.textContent = 'VMG'; v3.textContent = `${pt.vmg.toFixed(2)}kt`;
+          l4.textContent = 'COG'; v4.textContent = `${String(Math.round(pt.hdg)).padStart(3, '0')}°`;
+        } else {
+          l1.textContent = '基準軸偏差';
+          v1.innerHTML = `<span style="color:${pt.axisDev >= 0 ? 'var(--green)' : 'var(--red)'};">${pt.axisDev >= 0 ? '+' : ''}${pt.axisDev.toFixed(1)}°</span>`;
+          l2.textContent = 'SOG'; v2.textContent = `${pt.sog.toFixed(2)}kt`;
+          l3.textContent = 'VMG'; v3.textContent = `${pt.vmg.toFixed(2)}kt`;
+          l4.textContent = '状態'; v4.textContent = isFin ? 'FIN' : '航走';
+        }
         list.appendChild(card);
       });
+      existing.forEach((el, id) => { if (!seen.has(id)) el.remove(); });
       updateAllChk();
+    }
+
+    function syncModeUI() {
+      document.querySelectorAll('#app-mode-group .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.appmode === state.appMode));
+      document.querySelectorAll('#live-mode-group .live-mode-btn').forEach(b => b.classList.toggle('active', b.dataset.livemode === state.appMode));
+      const sub = document.getElementById('live-mode-sub');
+      if (sub) sub.textContent = state.appMode === 'race' ? '(レース)' : (state.appMode === 'start' ? '(スタート)' : '(走り・標準)');
+    }
+
+    function setAppMode(mode, resetView = false) {
+      state.appMode = mode;
+      syncModeUI();
+      const sl = document.getElementById('time-slider');
+      if (sl) sl.max = getEndTime();
+      if (mode === 'start' && state.currentTime > 60) state.currentTime = -20;
+      if (resetView || state.zoom <= 1.05) fitCourseToView();
+      updateCardsAndHud(); renderMap(); renderShiftGraph();
+    }
+
+    function setColorMode(mode) {
+      state.colorMode = mode;
+      document.querySelectorAll('#color-mode-group .seg-btn').forEach(x => x.classList.toggle('active', x.dataset.cmode === mode));
+      const lt = document.getElementById('legend-title'), lb = document.getElementById('legend-bar'), ll = document.getElementById('legend-labels');
+      if (mode === 'axis') {
+        lt.textContent = '理想針路からの偏差（上マーク方向が +）'; lb.className = 'legend-bar';
+        ll.innerHTML = `<span style="color:var(--red);">-12° ヘダー</span><span style="color:var(--text-sub);">±0° 基準</span><span style="color:var(--green);">+12° リフト</span>`;
+      } else if (mode === 'sog') {
+        lt.textContent = '艇速ヒートマップ (SOG)'; lb.className = 'legend-bar sog';
+        ll.innerHTML = `<span style="color:#60a5fa;">2.0kt</span><span style="color:var(--green);">3.8kt</span><span style="color:var(--red);">5.6kt</span>`;
+      } else {
+        lt.textContent = '艇ごとの識別カラーで表示中'; lb.className = 'legend-bar';
+        ll.innerHTML = `<span style="color:var(--text-sub);">セール色分け</span><span style="color:var(--yellow);">OCS黄色点滅</span>`;
+      }
+      renderMap();
     }
 
     function updateAllChk() {
@@ -1210,7 +1526,7 @@
       state.appMode = meta.recordedMode;
       document.querySelectorAll('.session-opt').forEach(o => o.classList.toggle('active', o.dataset.session === mode));
       document.getElementById('session-label').textContent = meta.label;
-      document.querySelectorAll('#app-mode-group .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.appmode === state.appMode));
+      syncModeUI();
       generateSimulationData(meta.penaltyDemo);
       state.currentTime = meta.initTime;
       state.isPlaying = true;
@@ -1247,7 +1563,12 @@
         document.getElementById('panel-toggle-label').textContent = state.panelOpen ? '解析閉じる' : '解析開く';
         setTimeout(resizeCanvases, 30);
       });
-      document.getElementById('tab-close-btn').addEventListener('click', () => { state.panelOpen = false; document.getElementById('side-panel').classList.add('closed'); setTimeout(resizeCanvases, 30); });
+      document.getElementById('tab-close-btn').addEventListener('click', () => {
+        state.panelOpen = false;
+        document.getElementById('side-panel').classList.add('closed');
+        document.getElementById('panel-toggle-label').textContent = '解析開く';
+        setTimeout(resizeCanvases, 30);
+      });
       document.getElementById('fullscreen-btn').addEventListener('click', () => {
         state.fullscreenMap = !state.fullscreenMap;
         document.getElementById('app-shell').classList.toggle('fullscreen-map', state.fullscreenMap);
@@ -1255,16 +1576,11 @@
         setTimeout(resizeCanvases, 30);
       });
 
-      document.querySelectorAll('#app-mode-group .seg-btn').forEach(b => b.addEventListener('click', () => {
-        state.appMode = b.dataset.appmode;
-        document.querySelectorAll('#app-mode-group .seg-btn').forEach(x => x.classList.toggle('active', x === b));
-        fitCourseToView(); updateCardsAndHud(); renderMap(); renderShiftGraph();
+      document.querySelectorAll('#app-mode-group .seg-btn').forEach(b => b.addEventListener('click', () => setAppMode(b.dataset.appmode)));
+      document.querySelectorAll('#live-mode-group .live-mode-btn').forEach(b => b.addEventListener('click', () => {
+        setAppMode(state.appMode === b.dataset.livemode ? 'run' : b.dataset.livemode);
       }));
-      document.querySelectorAll('#color-mode-group .seg-btn').forEach(b => b.addEventListener('click', () => {
-        state.colorMode = b.dataset.cmode;
-        document.querySelectorAll('#color-mode-group .seg-btn').forEach(x => x.classList.toggle('active', x === b));
-        renderMap();
-      });
+      document.querySelectorAll('#color-mode-group .seg-btn').forEach(b => b.addEventListener('click', () => setColorMode(b.dataset.cmode)));
 
       document.getElementById('cd-sound-btn').addEventListener('click', () => {
         state.soundOn = !state.soundOn;
@@ -1296,13 +1612,33 @@
         updateCardsAndHud(); renderMap(); renderShiftGraph();
       });
 
-      // パン・ピンチズーム（最大100倍）
+      // シフトグラフのクリック・ドラッグ・タッチでシーク
+      const seekGraph = clientX => {
+        const rect = shiftCanvas.getBoundingClientRect();
+        const frac = Math.max(0, Math.min(1, (clientX - rect.left) / (rect.width || 1)));
+        state.currentTime = state.simStartTime + frac * (getEndTime() - state.simStartTime);
+        updateCardsAndHud(); renderMap(); renderShiftGraph();
+      };
+      let draggingGraph = false;
+      shiftCanvas.addEventListener('mousedown', e => { draggingGraph = true; seekGraph(e.clientX); });
+      window.addEventListener('mousemove', e => { if (draggingGraph) seekGraph(e.clientX); });
+      window.addEventListener('mouseup', () => { draggingGraph = false; });
+      shiftCanvas.addEventListener('touchstart', e => { if (e.touches[0]) seekGraph(e.touches[0].clientX); }, { passive: true });
+      shiftCanvas.addEventListener('touchmove', e => { if (e.touches[0]) seekGraph(e.touches[0].clientX); }, { passive: true });
+
+      // 海面マップのパン・ピンチズーム状態変数とマウスドラッグ／ホイール拡大（最大100倍）
       let dragPan = false, lx = 0, ly = 0, pinchDist = null, pinchZoom = 1, pinchAnchor = null;
-      seaCanvas.addEventListener('mousedown', e => { const r = seaCanvas.getBoundingClientRect(); dragPan = true; seaCanvas.classList.add('dragging'); lx = e.clientX - r.left; ly = e.clientY - r.top; });
+      seaCanvas.addEventListener('mousedown', e => {
+        const r = seaCanvas.getBoundingClientRect();
+        dragPan = true; seaCanvas.classList.add('dragging');
+        lx = e.clientX - r.left; ly = e.clientY - r.top;
+      });
       window.addEventListener('mousemove', e => {
         if (!dragPan) return;
-        const r = seaCanvas.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top, ppm = state.basePixelsPerMeter * state.zoom;
-        state.camX -= (sx - lx) / ppm; state.camY += (sy - ly) / ppm; lx = sx; ly = sy; renderMap();
+        const r = seaCanvas.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top;
+        const ppm = state.basePixelsPerMeter * state.zoom;
+        state.camX -= (sx - lx) / ppm; state.camY += (sy - ly) / ppm;
+        lx = sx; ly = sy; renderMap();
       });
       window.addEventListener('mouseup', () => { dragPan = false; seaCanvas.classList.remove('dragging'); });
       seaCanvas.addEventListener('wheel', e => {
@@ -1345,6 +1681,10 @@
         if (isSandboxedPreviewEnvironment()) { e.preventDefault(); showToast(`GitHub Pages上では「${a.dataset.navTitle}」へ遷移します`); }
       }));
       window.addEventListener('resize', resizeCanvases);
+      if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(resizeCanvases);
+        ro.observe(document.getElementById('map-stage'));
+      }
     }
 
     let lastTs = 0, lastUiTs = 0;
