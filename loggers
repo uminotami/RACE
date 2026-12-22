@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#071426" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Loggers GPS" />
+  <title>Dinghy Coach GPS - ロガー登録・選手名簿</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', '"Hiragino Sans"', '"Yu Gothic UI"', 'sans-serif']
+          },
+          colors: {
+            marine: {
+              base: '#071426',
+              panel: '#0c1d34',
+              card: '#102440',
+              cardHover: '#142d50',
+              input: '#08172b',
+              border: '#1e3a5f',
+              borderLight: '#2b4f7e'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] { -moz-appearance: textfield; }
+    .flash-focus {
+      border-color: #38bdf8 !important;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.4);
+    }
+  </style>
+</head>
+<body class="min-h-dvh bg-marine-base text-slate-100 font-sans antialiased selection:bg-sky-400 selection:text-slate-950">
+  <div class="min-h-dvh flex flex-col pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]">
+
+    <!-- ヘッダー -->
+    <header class="sticky top-0 z-30 border-b border-marine-border bg-marine-panel/95 backdrop-blur-md">
+      <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <a
+            href="index.html"
+            data-nav-link="index.html"
+            data-nav-title="ホームメニュー"
+            class="px-3 py-2 rounded-xl bg-marine-input hover:bg-marine-card border border-marine-borderLight text-xs font-extrabold text-sky-300 shrink-0 transition"
+          >
+            ← ホーム
+          </a>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-lg font-black text-white truncate">ロガー登録・選手名簿</h1>
+            <p class="text-[11px] text-slate-400 truncate">出艇前の番号割当・載せ替え・個別バウ距離管理</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="header-assigned-badge" class="hidden sm:inline-flex px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/45 text-emerald-300 text-xs font-extrabold tabular-nums">
+            出艇 10 / 12台
+          </span>
+          <a
+            href="sea.html"
+            data-nav-link="sea.html"
+            data-nav-title="海面パネル（LIVE計測）"
+            class="px-3 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 text-xs font-black whitespace-nowrap transition"
+          >
+            海面へ →
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- メイン -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-4 sm:py-6 flex flex-col gap-4">
+
+      <!-- ビュー切替＆検索・一括操作バー -->
+      <section class="rounded-2xl bg-marine-panel border border-marine-border p-3.5 sm:p-4 flex flex-col gap-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-marine-input border border-marine-border sm:w-72">
+            <button id="view-assign-btn" type="button" class="py-2 px-3 rounded-lg text-xs font-black bg-sky-400 text-slate-950 transition">
+              📡 ロガー割当
+            </button>
+            <button id="view-roster-btn" type="button" class="py-2 px-3 rounded-lg text-xs font-black text-slate-300 hover:text-white transition">
+              👤 選手名簿
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <input
+              id="search-input"
+              type="search"
+              placeholder="セールNo・選手名・L01で検索"
+              class="flex-1 sm:w-56 px-3 py-2 rounded-xl bg-marine-input border border-marine-borderLight text-base sm:text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
+            />
+            <button id="add-logger-btn" type="button" class="px-3 py-2 rounded-xl bg-sky-400/15 hover:bg-sky-400/25 border border-sky-400/50 text-sky-300 text-xs font-extrabold whitespace-nowrap">
+              ＋ 機器追加
+            </button>
+            <button id="unassign-all-btn" type="button" class="px-3 py-2 rounded-xl bg-marine-input hover:bg-marine-card border border-marine-border text-slate-300 text-xs font-bold whitespace-nowrap">
+              全解除
+            </button>
+          </div>
+        </div>
+
+        <!-- 番号ジャンプチップ -->
+        <div class="flex flex-col gap-1.5">
+          <div class="text-[11px] font-bold text-slate-400">ロガー番号ジャンプ（緑＝出艇割当済 / タップでスクロール）</div>
+          <div id="logger-jump-chips" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </section>
+
+      <!-- サブビュー1：ロガー割当 -->
+      <section id="assign-section" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></section>
+
+      <!-- サブビュー2：選手名簿 -->
+      <section id="roster-section" class="hidden flex-col gap-4">
+        <div class="rounded-2xl bg-marine-panel border border-marine-border p-4 flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-black text-white">＋ 新規選手を名簿に登録</h2>
+            <span id="roster-count-badge" class="px-2.5 py-0.5 rounded-full bg-sky-400/15 border border-sky-400/40 text-sky-300 text-[11px] font-extrabold tabular-nums">
+              12名 登録済
+            </span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+            <input id="new-sail" type="text" maxlength="16" placeholder="セールNo（例: JPN 3810）" class="px-3 py-2 rounded-xl bg-marine-input border border-marine-borderLight text-base sm:text-xs font-bold text-white focus:outline-none focus:border-sky-400" />
+            <input id="new-skipper" type="text" maxlength="18" placeholder="選手名（例: Kaito）" class="px-3 py-2 rounded-xl bg-marine-input border border-marine-borderLight text-base sm:text-xs font-bold text-white focus:outline-none focus:border-sky-400" />
+            <div class="flex items-center gap-2">
+              <span class="text-xs text-slate-400 font-bold shrink-0">バウ</span>
+              <input id="new-bow" type="number" inputmode="decimal" step="0.1" min="0" max="10" value="1.0" class="w-full px-2.5 py-2 rounded-xl bg-marine-input border border-marine-borderLight text-base sm:text-xs font-bold text-center text-white tabular-nums focus:outline-none focus:border-sky-400" />
+              <span class="text-xs text-slate-400 font-bold">m</span>
+              <input id="new-color" type="color" value="#38bdf8" class="w-10 h-9 rounded-lg bg-marine-input border border-marine-borderLight cursor-pointer shrink-0" aria-label="表示カラー" />
+            </div>
+            <button id="add-sailor-btn" type="button" class="py-2 px-4 rounded-xl bg-emerald-400/20 hover:bg-emerald-400/30 border border-emerald-400/60 text-emerald-200 text-xs font-black">
+              ＋ 名簿に追加
+            </button>
+          </div>
+        </div>
+
+        <div id="roster-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </section>
+
+      <!-- バックアップ・JSON共有 -->
+      <section class="rounded-2xl bg-marine-panel/80 border border-marine-border p-4 flex flex-col gap-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xs font-extrabold text-white">💾 自動保存 ＆ JSONバックアップ</h2>
+            <p class="text-[11px] text-slate-400 mt-0.5">変更は即座に <code class="text-slate-300">localStorage</code> へ保存され、他画面と共有されます。</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="copy-json-btn" type="button" class="px-3 py-2 rounded-xl bg-marine-input hover:bg-marine-card border border-marine-borderLight text-xs font-extrabold text-slate-200">
+              📋 JSONコピー
+            </button>
+            <button id="toggle-import-btn" type="button" class="px-3 py-2 rounded-xl bg-marine-input hover:bg-marine-card border border-marine-borderLight text-xs font-extrabold text-slate-200">
+              📥 JSON読込
+            </button>
+            <button id="reset-registry-btn" type="button" class="px-3 py-2 rounded-xl bg-marine-input hover:bg-marine-card border border-rose-500/40 text-xs font-extrabold text-rose-300">
+              ↺ 初期データに戻す
+            </button>
+          </div>
+        </div>
+        <div id="import-box" class="hidden flex-col gap-2">
+          <textarea id="import-textarea" rows="4" placeholder="ここにJSONデータを貼り付け" class="w-full p-3 rounded-xl bg-marine-input border border-marine-borderLight text-xs font-mono text-slate-100 focus:outline-none focus:border-sky-400"></textarea>
+          <button id="apply-import-btn" type="button" class="self-start px-4 py-2 rounded-xl bg-emerald-400/20 border border-emerald-400/60 text-emerald-200 text-xs font-black">
+            読み込んで反映
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast" role="status" aria-live="polite" class="fixed left-1/2 top-16 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-marine-panel/95 border border-sky-400 text-slate-100 text-xs font-extrabold shadow-2xl pointer-events-none opacity-0 -translate-y-2 transition-all duration-200 max-w-[92vw] text-center"></div>
+
+  <script>
+    const REGISTRY_STORAGE_KEY = 'dinghy_coach_logger_registry_v1';
+    const DEFAULT_SAILORS = [
+      { sailorId: 'S01', sail: 'JPN 3550', skipper: 'Rui',   bowOffsetM: 1.0, color: '#22d3ee' },
+      { sailorId: 'S02', sail: 'JPN 4102', skipper: 'Sota',  bowOffsetM: 1.0, color: '#34d399' },
+      { sailorId: 'S03', sail: 'JPN 2981', skipper: 'Yuto',  bowOffsetM: 1.0, color: '#38bdf8' },
+      { sailorId: 'S04', sail: 'JPN 3446', skipper: 'Haru',  bowOffsetM: 1.0, color: '#facc15' },
+      { sailorId: 'S05', sail: 'SGP 150',  skipper: 'Ethan', bowOffsetM: 1.0, color: '#f472b6' },
+      { sailorId: 'S06', sail: 'AUS 772',  skipper: 'Mia',   bowOffsetM: 1.0, color: '#a78bfa' },
+      { sailorId: 'S07', sail: 'NZL 319',  skipper: 'Koa',   bowOffsetM: 1.0, color: '#2dd4bf' },
+      { sailorId: 'S08', sail: 'KOR 512',  skipper: 'Min',   bowOffsetM: 1.0, color: '#fb7185' },
+      { sailorId: 'S09', sail: 'THA 93',   skipper: 'Niran', bowOffsetM: 1.0, color: '#fb923c' },
+      { sailorId: 'S10', sail: 'HKG 804',  skipper: 'Leo',   bowOffsetM: 1.0, color: '#f59e0b' },
+      { sailorId: 'S11', sail: 'JPN 3610', skipper: 'Ren',   bowOffsetM: 1.1, color: '#60a5fa' },
+      { sailorId: 'S12', sail: 'JPN 3705', skipper: 'Mei',   bowOffsetM: 1.0, color: '#4ade80' }
+    ];
+
+    let state = {
+      sailors: [],
+      loggers: [],
+      view: 'assign',
+      query: '',
+      resetConfirmUntil: 0
+    };
+    let toastTimer = null;
+
+    function isSandboxedPreviewEnvironment() {
+      const proto = window.location.protocol;
+      const host = window.location.hostname || '';
+      return proto === 'about:' || proto === 'blob:' || proto === 'data:' || host.includes('usercontent');
+    }
+
+    function showToast(msg, ms = 2600) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('opacity-0', '-translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100', 'translate-y-0');
+        el.classList.add('opacity-0', '-translate-y-2');
+      }, ms);
+    }
+
+    function copyText(text, msg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast(msg); } catch (e) { showToast('コピーに失敗しました'); }
+      document.body.removeChild(ta);
+    }
+
+    function createDefaultLoggers(sailors) {
+      return Array.from({ length: 12 }, (_, i) => {
+        const num = String(i + 1).padStart(2, '0');
+        const s = i < 10 ? sailors[i] : null;
+        return {
+          loggerId: `LOG-${num}`,
+          shortLabel: `L${num}`,
+          slotIdx: i,
+          active: Boolean(s),
+          sailorId: s ? s.sailorId : '',
+          sail: s ? s.sail : '',
+          skipper: s ? s.skipper : '',
+          bowOffsetM: s ? s.bowOffsetM : 1.0,
+          color: s ? s.color : '#38bdf8'
+        };
+      });
+    }
+
+    function loadRegistry() {
+      try {
+        const raw = localStorage.getItem(REGISTRY_STORAGE_KEY);
+        if (raw) {
+          const p = JSON.parse(raw);
+          if (Array.isArray(p.sailors) && Array.isArray(p.loggers) && p.loggers.length > 0) {
+            state.sailors = p.sailors;
+            state.loggers = p.loggers;
+            return;
+          }
+        }
+      } catch (e) {}
+      state.sailors = JSON.parse(JSON.stringify(DEFAULT_SAILORS));
+      state.loggers = createDefaultLoggers(state.sailors);
+      saveRegistry();
+    }
+
+    function saveRegistry() {
+      try {
+        localStorage.setItem(REGISTRY_STORAGE_KEY, JSON.stringify({
+          sailors: state.sailors,
+          loggers: state.loggers
+        }));
+      } catch (e) {}
+    }
+
+    function updateBadges() {
+      const assigned = state.loggers.filter(l => l.active && l.sail.trim()).length;
+      const hb = document.getElementById('header-assigned-badge');
+      if (hb) hb.textContent = `出艇 ${assigned} / ${state.loggers.length}台`;
+      const rb = document.getElementById('roster-count-badge');
+      if (rb) rb.textContent = `${state.sailors.length}名 登録済`;
+    }
+
+    function setView(view) {
+      state.view = view;
+      const assignBtn = document.getElementById('view-assign-btn');
+      const rosterBtn = document.getElementById('view-roster-btn');
+      const assignSec = document.getElementById('assign-section');
+      const rosterSec = document.getElementById('roster-section');
+      const isAssign = view === 'assign';
+      assignBtn.className = isAssign
+        ? 'py-2 px-3 rounded-lg text-xs font-black bg-sky-400 text-slate-950 transition'
+        : 'py-2 px-3 rounded-lg text-xs font-black text-slate-300 hover:text-white transition';
+      rosterBtn.className = !isAssign
+        ? 'py-2 px-3 rounded-lg text-xs font-black bg-sky-400 text-slate-950 transition'
+        : 'py-2 px-3 rounded-lg text-xs font-black text-slate-300 hover:text-white transition';
+      assignSec.classList.toggle('hidden', !isAssign);
+      rosterSec.classList.toggle('hidden', isAssign);
+      rosterSec.classList.toggle('flex', !isAssign);
+    }
+
+    function assignSailor(loggerId, val) {
+      const lg = state.loggers.find(l => l.loggerId === loggerId);
+      if (!lg) return;
+      if (!val) {
+        lg.active = false; lg.sailorId = ''; lg.sail = ''; lg.skipper = '';
+        saveRegistry(); render(); showToast(`${lg.shortLabel} を未割当にしました`); return;
+      }
+      if (val === '__custom__') {
+        lg.active = true; lg.sailorId = '__custom__';
+        if (!lg.sail.trim()) lg.sail = `JPN ${3800 + lg.slotIdx}`;
+        if (!lg.skipper.trim()) lg.skipper = 'Guest';
+        saveRegistry(); render(); showToast(`${lg.shortLabel} を手入力に設定しました`); return;
+      }
+      const sailor = state.sailors.find(s => s.sailorId === val);
+      if (!sailor) return;
+      let movedFrom = null;
+      state.loggers.forEach(other => {
+        if (other.loggerId !== loggerId && other.sailorId === sailor.sailorId) {
+          movedFrom = other.shortLabel;
+          other.active = false; other.sailorId = ''; other.sail = ''; other.skipper = '';
+        }
+      });
+      lg.active = true; lg.sailorId = sailor.sailorId;
+      lg.sail = sailor.sail; lg.skipper = sailor.skipper;
+      lg.bowOffsetM = Number.isFinite(sailor.bowOffsetM) ? sailor.bowOffsetM : 1.0;
+      lg.color = sailor.color || '#38bdf8';
+      saveRegistry(); render();
+      showToast(movedFrom ? `${sailor.sail} を ${movedFrom} → ${lg.shortLabel} に載せ替えました` : `${lg.shortLabel} に ${sailor.sail} を割当ました`);
+    }
+
+    function renderJumpChips() {
+      const wrap = document.getElementById('logger-jump-chips');
+      wrap.innerHTML = '';
+      state.loggers.forEach(lg => {
+        const active = lg.active && lg.sail.trim();
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = lg.shortLabel;
+        btn.className = active
+          ? 'px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/55 text-emerald-300 text-[11px] font-black tabular-nums'
+          : 'px-2.5 py-1 rounded-lg bg-marine-input border border-marine-border text-slate-400 text-[11px] font-bold tabular-nums';
+        btn.addEventListener('click', () => {
+          setView('assign');
+          const el = document.getElementById(`lg-card-${lg.loggerId}`);
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.classList.add('flash-focus');
+            setTimeout(() => el.classList.remove('flash-focus'), 1100);
+          }
+        });
+        wrap.appendChild(btn);
+      });
+    }
+
+    function renderAssignSection() {
+      const sec = document.getElementById('assign-section');
+      sec.innerHTML = '';
+      const q = state.query.trim().toLowerCase();
+      const holderMap = new Map();
+      state.loggers.forEach(l => {
+        if (l.active && l.sailorId && l.sailorId !== '__custom__') holderMap.set(l.sailorId, l.shortLabel);
+      });
+
+      state.loggers.forEach(lg => {
+        const isAssigned = lg.active && (lg.sailorId || lg.sail.trim());
+        const hay = `${lg.shortLabel} ${lg.sail} ${lg.skipper}`.toLowerCase();
+        if (q && !hay.includes(q)) return;
+
+        const card = document.createElement('div');
+        card.id = `lg-card-${lg.loggerId}`;
+        card.className = isAssigned
+          ? 'rounded-2xl bg-marine-card border border-marine-borderLight p-3.5 flex flex-col gap-3'
+          : 'rounded-2xl bg-marine-panel/60 border border-dashed border-marine-border p-3.5 flex flex-col gap-3';
+
+        const top = document.createElement('div');
+        top.className = 'flex items-center gap-2';
+        const pill = document.createElement('span');
+        pill.className = 'px-2.5 py-1.5 rounded-lg bg-marine-input border border-marine-borderLight text-xs font-black text-sky-300 tabular-nums shrink-0';
+        pill.textContent = lg.shortLabel;
+
+        const sel = document.createElement('select');
+        sel.className = 'flex-1 min-w-0 px-2.5 py-2 rounded-xl bg-marine-input border border-marine-borderLight text-base sm:text-xs font-bold text-white focus:outline-none focus:border-sky-400';
+        sel.add(new Option('— 未割当（待機） —', ''));
+        state.sailors.forEach(s => {
+          const holder = holderMap.get(s.sailorId);
+          const suffix = holder && holder !== lg.shortLabel ? ` [${holder}→載替]` : '';
+          sel.add(new Option(`${s.sail} / ${s.skipper}${suffix}`, s.sailorId));
+        });
+        sel.add(new Option('✏️ 直接入力（ゲスト艇）', '__custom__'));
+        sel.value = isAssigned ? (lg.sailorId || '__custom__') : '';
+        sel.addEventListener('change', (e) => assignSailor(lg.loggerId, e.target.value));
+
+        top.appendChild(pill);
+        top.appendChild(sel);
+        card.appendChild(top);
+
+        if (isAssigned) {
+          const grid = document.createElement('div');
+          grid.className = 'grid grid-cols-2 gap-2';
+
+          const iSail = document.createElement('input');
+          iSail.type = 'text'; iSail.value = lg.sail; iSail.maxLength = 16; iSail.placeholder = 'セールNo';
+          iSail.className = 'px-2.5 py-2 rounded-xl bg-marine-input border border-marine-borderLight text-base sm:text-xs font-extrabold text-white';
+
+          const iSkip = document.createElement('input');
+          iSkip.type = 'text'; iSkip.value = lg.skipper; iSkip.maxLength = 18; iSkip.placeholder = '選手名';
+          iSkip.className = 'px-2.5 py-2 rounded-xl bg-marine-input border border-marine-borderLight text-base sm:text-xs font-extrabold text-white';
+
+          grid.appendChild(iSail);
+          grid.appendChild(iSkip);
+          card.appendChild(grid);
+
+          const foot = document.createElement('div');
+          foot.className = 'flex items-center justify-between gap-2';
+
+          const bowWrap = document.createElement('div');
+          bowWrap.className = 'flex items-center gap-1.5 text-xs text-slate-400';
+          const iBow = document.createElement('input');
+          iBow.type = 'number'; iBow.inputMode = 'decimal'; iBow.step = '0.1'; iBow.min = '0'; iBow.max = '10';
+          iBow.value = Number(lg.bowOffsetM).toFixed(1);
+          iBow.className = 'w-16 px-2 py-1.5 rounded-lg bg-marine-input border border-marine-borderLight text-base sm:text-xs font-bold text-center text-white tabular-nums';
+          bowWrap.append('バウ', iBow, 'm');
+
+          const rightWrap = document.createElement('div');
+          rightWrap.className = 'flex items-center gap-2';
+          const iColor = document.createElement('input');
+          iColor.type = 'color'; iColor.value = lg.color || '#38bdf8';
+          iColor.className = 'w-9 h-8 rounded-lg bg-marine-input border border-marine-borderLight cursor-pointer';
+          rightWrap.appendChild(iColor);
+
+          if (lg.sailorId === '__custom__') {
+            const regBtn = document.createElement('button');
+            regBtn.type = 'button';
+            regBtn.textContent = '＋名簿登録';
+            regBtn.className = 'px-2.5 py-1.5 rounded-lg bg-sky-400/15 border border-sky-400/50 text-sky-300 text-[11px] font-extrabold';
+            regBtn.addEventListener('click', () => {
+              const id = `S${Date.now().toString(36).slice(-4)}`;
+              state.sailors.push({ sailorId: id, sail: lg.sail.trim() || 'JPN 0000', skipper: lg.skipper.trim() || 'Sailor', bowOffsetM: lg.bowOffsetM, color: lg.color });
+              lg.sailorId = id;
+              saveRegistry(); render(); showToast('選手名簿に登録しました');
+            });
+            rightWrap.appendChild(regBtn);
+          }
+
+          const sync = () => {
+            if (lg.sailorId && lg.sailorId !== '__custom__') {
+              const s = state.sailors.find(x => x.sailorId === lg.sailorId);
+              if (s) { s.sail = lg.sail; s.skipper = lg.skipper; s.bowOffsetM = lg.bowOffsetM; s.color = lg.color; }
+            }
+            saveRegistry();
+          };
+          iSail.addEventListener('input', (e) => { lg.sail = e.target.value; sync(); });
+          iSkip.addEventListener('input', (e) => { lg.skipper = e.target.value; sync(); });
+          iBow.addEventListener('input', (e) => {
+            const v = parseFloat(e.target.value);
+            if (Number.isFinite(v) && v >= 0 && v <= 10) { lg.bowOffsetM = Math.round(v * 10) / 10; sync(); }
+          });
+          iColor.addEventListener('input', (e) => { lg.color = e.target.value; sync(); });
+
+          foot.appendChild(bowWrap);
+          foot.appendChild(rightWrap);
+          card.appendChild(foot);
+        }
+
+        sec.appendChild(card);
+      });
+    }
+
+    function renderRosterSection() {
+      const list = document.getElementById('roster-list');
+      list.innerHTML = '';
+      const q = state.query.trim().toLowerCase();
+
+      state.sailors.forEach(s => {
+        if (q && !`${s.sail} ${s.skipper}`.toLowerCase().includes(q)) return;
+        const assignedLg = state.loggers.find(l => l.active && l.sailorId === s.sailorId);
+
+        const row = document.createElement('div');
+        row.className = 'rounded-2xl bg-marine-card border border-marine-border p-3.5 flex flex-col gap-2.5';
+
+        const top = document.createElement('div');
+        top.className = 'flex items-center justify-between gap-2';
+        const left = document.createElement('div');
+        left.className = 'flex items-center gap-2 min-w-0';
+        const cPick = document.createElement('input');
+        cPick.type = 'color'; cPick.value = s.color || '#38bdf8';
+        cPick.className = 'w-7 h-7 rounded-md bg-marine-input border border-marine-borderLight cursor-pointer shrink-0';
+        const title = document.createElement('span');
+        title.className = 'text-sm font-black text-white truncate';
+        title.textContent = `${s.sail} / ${s.skipper}`;
+        left.append(cPick, title);
+
+        const right = document.createElement('div');
+        right.className = 'flex items-center gap-1.5 shrink-0';
+        if (assignedLg) {
+          const badge = document.createElement('span');
+          badge.className = 'px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[10px] font-extrabold';
+          badge.textContent = `${assignedLg.shortLabel} 割当中`;
+          right.appendChild(badge);
+        } else {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = '空きへ割当';
+          btn.className = 'px-2.5 py-1 rounded-lg bg-sky-400/15 border border-sky-400/50 text-sky-300 text-[11px] font-extrabold';
+          btn.addEventListener('click', () => {
+            const free = state.loggers.find(l => !l.active || !l.sail.trim());
+            if (!free) { showToast('空きロガーがありません'); return; }
+            assignSailor(free.loggerId, s.sailorId);
+          });
+          right.appendChild(btn);
+        }
+        const del = document.createElement('button');
+        del.type = 'button'; del.textContent = '削除';
+        del.className = 'px-2 py-1 rounded-lg bg-marine-input border border-rose-500/40 text-rose-300 text-[11px] font-bold';
+        del.addEventListener('click', () => {
+          state.sailors = state.sailors.filter(x => x.sailorId !== s.sailorId);
+          state.loggers.forEach(l => {
+            if (l.sailorId === s.sailorId) { l.active = false; l.sailorId = ''; l.sail = ''; l.skipper = ''; }
+          });
+          saveRegistry(); render(); showToast(`${s.sail} を名簿から削除しました`);
+        });
+        right.appendChild(del);
+        top.append(left, right);
+
+        const edits = document.createElement('div');
+        edits.className = 'grid grid-cols-3 gap-2';
+        const iSail = document.createElement('input');
+        iSail.type = 'text'; iSail.value = s.sail; iSail.maxLength = 16;
+        iSail.className = 'px-2.5 py-1.5 rounded-lg bg-marine-input border border-marine-borderLight text-base sm:text-xs font-bold text-white';
+        const iName = document.createElement('input');
+        iName.type = 'text'; iName.value = s.skipper; iName.maxLength = 18;
+        iName.className = 'px-2.5 py-1.5 rounded-lg bg-marine-input border border-marine-borderLight text-base sm:text-xs font-bold text-white';
+        const iBow = document.createElement('input');
+        iBow.type = 'number'; iBow.inputMode = 'decimal'; iBow.step = '0.1'; iBow.min = '0'; iBow.max = '10';
+        iBow.value = Number(s.bowOffsetM).toFixed(1);
+        iBow.className = 'px-2 py-1.5 rounded-lg bg-marine-input border border-marine-borderLight text-base sm:text-xs font-bold text-center text-white tabular-nums';
+
+        const sync = () => {
+          title.textContent = `${s.sail} / ${s.skipper}`;
+          state.loggers.forEach(l => {
+            if (l.sailorId === s.sailorId) { l.sail = s.sail; l.skipper = s.skipper; l.bowOffsetM = s.bowOffsetM; l.color = s.color; }
+          });
+          saveRegistry(); updateBadges();
+        };
+        iSail.addEventListener('input', (e) => { s.sail = e.target.value; sync(); });
+        iName.addEventListener('input', (e) => { s.skipper = e.target.value; sync(); });
+        iBow.addEventListener('input', (e) => {
+          const v = parseFloat(e.target.value);
+          if (Number.isFinite(v) && v >= 0 && v <= 10) { s.bowOffsetM = Math.round(v * 10) / 10; sync(); }
+        });
+        cPick.addEventListener('input', (e) => { s.color = e.target.value; sync(); });
+
+        edits.append(iSail, iName, iBow);
+        row.append(top, edits);
+        list.appendChild(row);
+      });
+    }
+
+    function render() {
+      updateBadges();
+      renderJumpChips();
+      renderAssignSection();
+      renderRosterSection();
+    }
+
+    function bindEvents() {
+      document.getElementById('view-assign-btn').addEventListener('click', () => setView('assign'));
+      document.getElementById('view-roster-btn').addEventListener('click', () => setView('roster'));
+      document.getElementById('search-input').addEventListener('input', (e) => {
+        state.query = e.target.value;
+        renderAssignSection();
+        renderRosterSection();
+      });
+
+      document.getElementById('add-logger-btn').addEventListener('click', () => {
+        const n = state.loggers.length + 1;
+        const num = String(n).padStart(2, '0');
+        state.loggers.push({
+          loggerId: `LOG-${num}`, shortLabel: `L${num}`, slotIdx: n - 1,
+          active: false, sailorId: '', sail: '', skipper: '', bowOffsetM: 1.0, color: '#38bdf8'
+        });
+        saveRegistry(); render(); showToast(`ロガー L${num} を追加しました`);
+      });
+
+      document.getElementById('unassign-all-btn').addEventListener('click', () => {
+        state.loggers.forEach(l => { l.active = false; l.sailorId = ''; l.sail = ''; l.skipper = ''; });
+        saveRegistry(); render(); showToast('全ロガーを未割当にしました');
+      });
+
+      document.getElementById('add-sailor-btn').addEventListener('click', () => {
+        const sail = document.getElementById('new-sail').value.trim();
+        const skipper = document.getElementById('new-skipper').value.trim() || 'Sailor';
+        const bow = Math.max(0, Math.min(10, parseFloat(document.getElementById('new-bow').value) || 1.0));
+        const color = document.getElementById('new-color').value || '#38bdf8';
+        if (!sail) { showToast('セールナンバーを入力してください'); return; }
+        state.sailors.push({ sailorId: `S${Date.now().toString(36).slice(-5)}`, sail, skipper, bowOffsetM: bow, color });
+        document.getElementById('new-sail').value = '';
+        document.getElementById('new-skipper').value = '';
+        saveRegistry(); render(); showToast(`${sail} を名簿に追加しました`);
+      });
+
+      document.getElementById('copy-json-btn').addEventListener('click', () => {
+        copyText(JSON.stringify({ sailors: state.sailors, loggers: state.loggers }, null, 2), 'JSONをコピーしました');
+      });
+
+      document.getElementById('toggle-import-btn').addEventListener('click', () => {
+        const box = document.getElementById('import-box');
+        box.classList.toggle('hidden');
+        box.classList.toggle('flex');
+      });
+
+      document.getElementById('apply-import-btn').addEventListener('click', () => {
+        try {
+          const parsed = JSON.parse(document.getElementById('import-textarea').value.trim());
+          if (!Array.isArray(parsed.sailors) || !Array.isArray(parsed.loggers)) throw new Error();
+          state.sailors = parsed.sailors;
+          state.loggers = parsed.loggers;
+          saveRegistry(); render();
+          document.getElementById('import-box').classList.add('hidden');
+          showToast('JSONを読み込みました');
+        } catch (e) {
+          showToast('JSON形式が正しくありません');
+        }
+      });
+
+      document.getElementById('reset-registry-btn').addEventListener('click', (e) => {
+        const now = Date.now();
+        const btn = e.currentTarget;
+        if (now > state.resetConfirmUntil) {
+          state.resetConfirmUntil = now + 3500;
+          btn.textContent = '⚠ もう一度タップで初期化';
+          return;
+        }
+        state.resetConfirmUntil = 0;
+        btn.textContent = '↺ 初期データに戻す';
+        state.sailors = JSON.parse(JSON.stringify(DEFAULT_SAILORS));
+        state.loggers = createDefaultLoggers(state.sailors);
+        saveRegistry(); render(); showToast('初期データに戻しました');
+      });
+
+      document.querySelectorAll('[data-nav-link]').forEach(a => {
+        a.addEventListener('click', (e) => {
+          if (isSandboxedPreviewEnvironment()) {
+            e.preventDefault();
+            showToast(`GitHub Pages上では「${a.dataset.navTitle}」へ遷移します`);
+          }
+        });
+      });
+
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('view') === 'roster') setView('roster');
+    }
+
+    window.onload = function () {
+      loadRegistry();
+      bindEvents();
+      render();
+    };
+  </script>
+</body>
+</html>
