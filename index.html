@@ -1474,7 +1474,7 @@
             </button>
             <button class="session-opt" data-session="demo_penalty" type="button">
               <span class="session-opt-title"><span style="color:var(--orange);">●</span> レースデモ② (ペナルティ履行)</span>
-              <span class="session-opt-sub">JPN 3550 引き返し再スタート・点滅解消</span>
+              <span class="session-opt-sub">JPN 3550 設定した解消法を履行・点滅解消</span>
             </button>
             <button class="session-opt" data-session="history_r1" type="button">
               <span class="session-opt-title"><span style="color:var(--accent);">●</span> R1 履歴 (10:15 レース)</span>
@@ -1515,8 +1515,8 @@
           <!-- スタートまでの実時間カウントダウンHUD（スタート/レース時のみ表示） -->
           <div id="cd-hud" class="cd-hud show">
             <div class="cd-top">
-              <div id="hud-cd-time" class="cd-time">03:00</div>
-              <div id="hud-cd-status" class="cd-status">待機（既定3分）</div>
+              <div id="hud-cd-time" class="cd-time">03:10</div>
+              <div id="hud-cd-status" class="cd-status">待機（既定3分+10秒）</div>
             </div>
             <div class="cd-actions">
               <button id="hud-cd-toggle" class="cd-btn primary" type="button">開始</button>
@@ -1620,7 +1620,7 @@
           </div>
 
           <div id="boat-list-hint" style="font-size:10.5px; color:var(--text-sub); padding:0 2px;">
-            複数チェックで選んだ艇だけを表示・カードタップで比較（OCS艇は黄色点滅）
+            複数チェックで表示絞込・タップで比較（OCS点滅 / 解消法: <span id="hint-recall-rule" style="color:var(--accent); font-weight:800;">360°</span>）
           </div>
 
           <div id="boat-cards-list" style="display:flex; flex-direction:column; gap:8px;"></div>
@@ -1671,7 +1671,7 @@
           <div class="cfg-card">
             <div class="cfg-head">
               <div class="cfg-title">⏱ スタートタイマー設定</div>
-              <span id="timer-total-badge" class="cfg-badge">合計 03:00</span>
+              <span id="timer-total-badge" class="cfg-badge">合計 03:10</span>
             </div>
             <div class="cfg-desc">
               既定値（15・10・5・3分）＋フリー秒の合計からカウントダウンします。笛のタイミングとiPhone操作のズレを吸収できます。
@@ -1684,18 +1684,18 @@
             </div>
             <div class="num-input-row">
               <span>フリー秒: ＋</span>
-              <input id="timer-free-sec-input" class="num-input" type="number" inputmode="numeric" step="1" min="0" max="599" value="0" />
+              <input id="timer-free-sec-input" class="num-input" type="number" inputmode="numeric" step="1" min="0" max="599" value="10" />
               <span>秒</span>
             </div>
             <div class="chip-row" id="timer-sec-row">
-              <button class="chip-btn active" data-tsec="0" type="button">0s</button>
+              <button class="chip-btn" data-tsec="0" type="button">0s</button>
               <button class="chip-btn" data-tsec="5" type="button">5s</button>
-              <button class="chip-btn" data-tsec="10" type="button">10s</button>
+              <button class="chip-btn active" data-tsec="10" type="button">10s</button>
               <button class="chip-btn" data-tsec="15" type="button">15s</button>
               <button class="chip-btn" data-tsec="30" type="button">30s</button>
             </div>
             <div class="panel-cd-bar">
-              <span id="panel-cd-val" class="panel-cd-val">03:00</span>
+              <span id="panel-cd-val" class="panel-cd-val">03:10</span>
               <div class="cd-actions">
                 <button id="panel-cd-toggle" class="cd-btn primary" type="button">開始</button>
                 <button id="panel-cd-reset" class="cd-btn" type="button">リセット</button>
@@ -1707,17 +1707,36 @@
             </div>
           </div>
 
-          <!-- スタート加速判定（2方式切替） -->
+          <!-- スタートリコール解消法（360° / 720° / P旗 / I旗 / Z旗 / U旗） -->
+          <div class="cfg-card">
+            <div class="cfg-head">
+              <div class="cfg-title">🚩 スタートリコール解消法</div>
+              <span id="recall-rule-badge" class="cfg-badge">360° (1回転)</span>
+            </div>
+            <div class="chip-row" id="recall-rule-row">
+              <button class="chip-btn active" data-rrule="360" type="button">360°</button>
+              <button class="chip-btn" data-rrule="720" type="button">720°</button>
+              <button class="chip-btn" data-rrule="P" type="button">P旗</button>
+              <button class="chip-btn" data-rrule="I" type="button">I旗</button>
+              <button class="chip-btn" data-rrule="Z" type="button">Z旗</button>
+              <button class="chip-btn" data-rrule="U" type="button">U旗</button>
+            </div>
+            <div id="recall-rule-desc" class="cfg-desc">
+              スタート後に360°回転（1回転）を完了した時点でリコール（黄色点滅）を解消します。
+            </div>
+          </div>
+
+          <!-- スタート加速判定（2方式切替・デフォルトは②加速ピーク頭打ち） -->
           <div class="cfg-card">
             <div class="cfg-head">
               <div class="cfg-title">⚡ スタート加速判定（30秒以内）</div>
-              <span id="accel-ref-badge" class="cfg-badge">基準 4.25kt</span>
+              <span id="accel-ref-badge" class="cfg-badge">頭打ち判定</span>
             </div>
             <div class="chip-row" id="accel-method-row">
-              <button class="chip-btn active" data-amethod="target" type="button">① 目標艇速 到達</button>
-              <button class="chip-btn" data-amethod="peak" type="button">② 加速ピーク 頭打ち</button>
+              <button class="chip-btn" data-amethod="target" type="button">① 目標艇速 到達</button>
+              <button class="chip-btn active" data-amethod="peak" type="button">② 加速ピーク 頭打ち</button>
             </div>
-            <div id="accel-target-panel" style="display:flex; flex-direction:column; gap:6px;">
+            <div id="accel-target-panel" style="display:none; flex-direction:column; gap:6px;">
               <div class="chip-row" id="target-sog-mode-row">
                 <button class="chip-btn active" data-smode="auto" type="button">自動（上位95%）</button>
                 <button class="chip-btn" data-smode="manual" type="button">手動入力</button>
@@ -1826,22 +1845,57 @@
     const SESSION_META = {
       live:          { label: 'LIVE (本日)',            recordedMode: 'run',   penaltyDemo: false, initTime: 0,   isDemoStyle: false, toast: 'LIVE受信モード：初期モード「走り」（ロガー未接続）' },
       demo:          { label: 'レースデモ① (10艇)',      recordedMode: 'race',  penaltyDemo: false, initTime: -15, isDemoStyle: true,  toast: 'レースデモ①（OCS未履行・点滅継続）を再生中' },
-      demo_penalty:  { label: 'レースデモ② (履行)',      recordedMode: 'race',  penaltyDemo: true,  initTime: -12, isDemoStyle: true,  toast: 'レースデモ②：JPN 3550 がOCS後に引き返してペナルティ履行・点滅解消します' },
+      demo_penalty:  { label: 'レースデモ② (履行)',      recordedMode: 'race',  penaltyDemo: true,  initTime: -12, isDemoStyle: true,  toast: 'レースデモ②：設定中のリコール解消法を JPN 3550 が実践します' },
       history_r1:    { label: 'R1 履歴 (10:15)',        recordedMode: 'race',  penaltyDemo: true,  initTime: -15, isDemoStyle: true,  toast: 'R1履歴ログを読み込みました（海面パネル：レース自動選択）' },
       history_start: { label: 'スタート履歴',            recordedMode: 'start', penaltyDemo: true,  initTime: -20, isDemoStyle: true,  toast: 'スタート練習ログを読み込みました（海面パネル：スタート自動選択）' },
       history_run:   { label: '走り履歴',               recordedMode: 'run',   penaltyDemo: false, initTime: 25,  isDemoStyle: true,  toast: '走り練習ログを読み込みました（海面パネル：走り自動選択）' }
+    };
+
+    // スタートリコール解消法の設定定義
+    const RECALL_RULES = {
+      '360': {
+        label: '360°',
+        badge: '360° (1回転)',
+        desc: 'スタート後に360°回転（1回転）を完了した時点でリコール（黄色点滅）を解消します。'
+      },
+      '720': {
+        label: '720°',
+        badge: '720° (2回転)',
+        desc: 'スタート後に720°回転（2回転）を完了した時点でリコール（黄色点滅）を解消します。'
+      },
+      'P': {
+        label: 'P旗',
+        badge: 'P旗 (ライン復帰)',
+        desc: 'P旗（個別リコール）：スタートラインを横切ってプレスタート側へ艇全体が完全に戻ると点滅を解消します。'
+      },
+      'I': {
+        label: 'I旗',
+        badge: 'I旗 (エンド回り)',
+        desc: 'I旗（RRS 30.1）：スタートライン両端（PinまたはRC）の外側を回ってプレスタート側へ戻ると点滅を解消します。'
+      },
+      'Z': {
+        label: 'Z旗',
+        badge: 'Z旗 (20%＋復帰)',
+        desc: 'Z旗（RRS 30.2）：スタート前1分以内のOCSに20%ペナルティを記録。スタート後のライン復帰で点滅を解消します。'
+      },
+      'U': {
+        label: 'U旗',
+        badge: 'U旗 (解消不可)',
+        desc: 'U旗（RRS 30.3）：スタート前1分以内にラインを越えた艇は引き返しても解消不可（UFD失格・点滅継続）となります。'
+      }
     };
 
     const state = {
       appMode: 'race',           // 'run' | 'start' | 'race'
       sessionMode: 'demo',       // SESSION_META のキー
       simPenaltyMode: false,     // true のとき JPN 3550 がリコール解消（ペナルティ履行）を実施
+      recallRule: '360',         // '360' | '720' | 'P' | 'I' | 'Z' | 'U'（デフォルト360°）
       colorMode: 'axis',         // 'axis' | 'sog' | 'boat'
       baseWindDir: 0,            // 基準風軸（°、0=北）
       baseTackAngle: 45,         // 基準タック角（°）
       bowOffsetM: 1.0,           // ロガー〜バウ（艇首）距離（m）
       trailDurationSec: 60,      // 航跡表示秒数（null=全表示、デフォルト60s）
-      startAccelMethod: 'target',// 'target' | 'peak'
+      startAccelMethod: 'peak',  // 'target' | 'peak'（デフォルトは加速ピーク頭打ち）
       targetSogMode: 'auto',     // 'auto' | 'manual'
       manualTargetSog: 4.2,
       autoTargetSog: 4.25,
@@ -1856,11 +1910,11 @@
       isPlaying: true,
       playbackSpeed: 1,
 
-      // スタートタイマー（既定値分 + フリー秒、デフォルト3分+0秒）
+      // スタートタイマー（既定値分 + フリー秒、デフォルト3分+10秒）
       startTimerBaseMin: 3,
-      startTimerFreeSec: 0,
+      startTimerFreeSec: 10,
       cdRunning: false,
-      cdRemainingSec: 180,
+      cdRemainingSec: 190,
       cdSoundOn: true,
       cdLastWholeSec: null,
       cdEndEpochMs: null,
@@ -2220,6 +2274,8 @@
         recallPhase: 0,
         recallWpts: [],
         recallWpIdx: 0,
+        spinAccum: 0,
+        spinTarget: 0,
         path: [],
         wpts: []
       }));
@@ -2292,6 +2348,7 @@
           let trimEvent = null;
           let targetHdg = rn.hdg;
           let targetKt = 0.14;
+          let isPenaltySpinning = false;
 
           if (rn.leg === 0) {
             // プレスタート：1分前からライン下で停船待機し、accelStartTから加速
@@ -2313,36 +2370,81 @@
               }
             }
           } else if (rn.leg === 0.5) {
-            // リコール（OCS）ペナルティー履行：ベアアウェイしてスタートラインのプレスタート側へ完全に戻り、ポートタックで再スタート
-            const rwp = rn.recallWpts[rn.recallWpIdx];
-            const mv = moveTowardsPoint(rn.x, rn.y, rwp.x, rwp.y);
-            targetHdg = mv.bearing;
-            targetKt = (rn.recallWpIdx === 0 ? m.baseDownKt * 0.96 : m.baseUpKt * 0.92) * blanketFactor;
-            if (mv.dist < 3.0) {
-              rn.recallWpIdx++;
-              if (rn.recallWpIdx >= rn.recallWpts.length) {
+            // 設定されたリコール解消法（360°/720°回転 または P/I/Z/Uライン復帰・エンド回り）を実行
+            if (rn.spinTarget > 0) {
+              isPenaltySpinning = true;
+              const stepTurn = 24; // 48°/s の実戦的な小回りペナルティーターン
+              targetHdg = normalizeDeg(rn.hdg + stepTurn);
+              targetKt = 1.95 * blanketFactor;
+              rn.spinAccum += stepTurn;
+              if (rn.spinAccum >= rn.spinTarget) {
                 rn.recallPhase = 2;
                 rn.leg = 1;
-                rn.tack = 1; // クリアウインドのポートタック(045°)で再スタート
+                rn.tack = -1; // 元のスターボードクローズホールドへ復帰して再加速
                 rn.tackCount = 0;
                 rn.lastTackT = t;
                 rn.laylineLocked = false;
                 rn.nextPlanIdx = 0;
               }
+            } else {
+              const rwp = rn.recallWpts[rn.recallWpIdx];
+              const mv = moveTowardsPoint(rn.x, rn.y, rwp.x, rwp.y);
+              targetHdg = mv.bearing;
+              targetKt = (rn.recallWpIdx < rn.recallWpts.length - 1 ? m.baseDownKt * 0.98 : m.baseUpKt * 0.92) * blanketFactor;
+              if (mv.dist < 3.2) {
+                rn.recallWpIdx++;
+                if (rn.recallWpIdx >= rn.recallWpts.length) {
+                  rn.recallPhase = 2;
+                  rn.leg = 1;
+                  rn.tack = 1; // クリアウインドのポートタック(045°)で再スタート
+                  rn.tackCount = 0;
+                  rn.lastTackT = t;
+                  rn.laylineLocked = false;
+                  rn.nextPlanIdx = 0;
+                }
+              }
             }
           } else if (rn.leg === 1) {
-            // ペナルティー履行デモ時：スタート3.5秒後にX旗（個別リコール）を認識してライン下へ引き返す
+            // ペナルティー履行デモ時：スタート3.5秒後に設定中のリコール解消法を開始
             if (rn.enableRecallReturn && rn.recallPhase === 0 && t >= 3.5) {
               rn.recallPhase = 1;
               rn.leg = 0.5;
-              rn.recallWpts = [
-                { x: -17.0, y: -4.6 }, // スタートライン(y=0)より十分風下へベアアウェイして完全復帰
-                { x: -12.5, y: -4.2 }  // ライン下で滑らかにポートクローズへラフアップ
-              ];
-              rn.recallWpIdx = 0;
-              const mvR = moveTowardsPoint(rn.x, rn.y, rn.recallWpts[0].x, rn.recallWpts[0].y);
-              targetHdg = mvR.bearing;
-              targetKt = m.baseDownKt * 0.95;
+              if (state.recallRule === '360' || state.recallRule === '720') {
+                isPenaltySpinning = true;
+                rn.spinAccum = 0;
+                rn.spinTarget = state.recallRule === '720' ? 736 : 368;
+                targetHdg = normalizeDeg(rn.hdg + 24);
+                targetKt = 2.1;
+              } else if (state.recallRule === 'I') {
+                // I旗（ラウンド・ジ・エンド）：Pinの外側をぐるっと回ってプレスタート側へ復帰
+                const pMk = state.marks.Pin;
+                const rMk = state.marks.RC;
+                const lx = rMk.x - pMk.x, ly = rMk.y - pMk.y;
+                const lLen = Math.hypot(lx, ly) || 1;
+                const txU = lx / lLen, tyU = ly / lLen;
+                const nxU = -tyU, nyU = txU; // コース側法線
+                rn.spinTarget = 0;
+                rn.recallWpts = [
+                  { x: pMk.x - txU * 6.5 + nxU * 3.5, y: pMk.y - tyU * 6.5 + nyU * 3.5 }, // Pin左外側（コース側）
+                  { x: pMk.x - txU * 7.0 - nxU * 5.8, y: pMk.y - tyU * 7.0 - nyU * 5.8 }, // Pin外側から延長線を越えて風下へ
+                  { x: pMk.x + txU * 6.0 - nxU * 4.6, y: pMk.y + tyU * 6.0 - nyU * 4.6 }  // Pin風下からライン内側へ進入
+                ];
+                rn.recallWpIdx = 0;
+                const mvI = moveTowardsPoint(rn.x, rn.y, rn.recallWpts[0].x, rn.recallWpts[0].y);
+                targetHdg = mvI.bearing;
+                targetKt = m.baseReachKt * 0.96;
+              } else {
+                // P旗 / Z旗 / U旗（U旗は引き返してもルール上UFD点滅が継続する挙動を確認可能）
+                rn.spinTarget = 0;
+                rn.recallWpts = [
+                  { x: -17.0, y: -4.6 },
+                  { x: -12.5, y: -4.2 }
+                ];
+                rn.recallWpIdx = 0;
+                const mvR = moveTowardsPoint(rn.x, rn.y, rn.recallWpts[0].x, rn.recallWpts[0].y);
+                targetHdg = mvR.bearing;
+                targetKt = m.baseDownKt * 0.95;
+              }
             } else {
             // Leg 1: スタート → M1（最大4タック、レイラインロック厳守）
             const tx = m1.x + 8.5;
@@ -2546,7 +2648,7 @@
           }
 
           // スムーズな回頭＆加減速
-          const maxTurn = (rn.leg === 0.5 || rn.leg === 2 || rn.leg === 4 || rn.leg === 6) ? 14 : 9.5;
+          const maxTurn = isPenaltySpinning ? 26 : ((rn.leg === 0.5 || rn.leg === 2 || rn.leg === 4 || rn.leg === 6) ? 14 : 9.5);
           rn.hdg = steerAngle(rn.hdg, targetHdg, maxTurn);
           const accelRate = rn.leg === 0 ? 0.35 : 0.24;
           rn.sogKt += (targetKt - rn.sogKt) * accelRate;
@@ -2680,25 +2782,55 @@
     }
 
     /**
-     * バウ距離補正・スターン位置・現在のRC/Pin座標をもとに、
-     * 時刻 tNow における各艇のOCS状態・ペナルティー履行（プレスタート側完全復帰）・通過秒数を一括判定する
+     * バウ距離補正・スターン位置・現在のRC/Pin座標・設定中のリコール解消法（360°/720°/P旗/I旗/Z旗/U旗）をもとに、
+     * 時刻 tNow における各艇のOCS状態・ペナルティー履行・通過秒数を一括判定する
      */
     function getBoatStartState(boat, tNow) {
+      const rule = state.recallRule;
       const path = boat.path;
       if (!path || !path.length) {
-        return { isOcsNow: false, wasOcsAtStart: false, penaltyCleared: false, penaltyClearedT: null, crossT: null, initialOcsCrossT: null };
+        return {
+          isOcsNow: false, wasOcsAtStart: false, penaltyCleared: false, penaltyClearedT: null,
+          crossT: null, initialOcsCrossT: null, zPenalty: false, ufdDisq: false, rule
+        };
       }
+
+      const pMk = state.marks.Pin;
+      const rMk = state.marks.RC;
+      const lx = rMk.x - pMk.x;
+      const ly = rMk.y - pMk.y;
+      const lineLen = Math.hypot(lx, ly) || 1;
+      const txU = lx / lineLen;
+      const tyU = ly / lineLen;
+      const getAlong = (x, y) => (x - pMk.x) * txU + (y - pMk.y) * tyU;
+
       const ptNow = getBoatPointAt(boat, tNow);
       const bowDistNow = ptNow ? getStartLineDistance(ptNow.x, ptNow.y, ptNow.hdg, state.bowOffsetM) : 10;
 
+      // スタート前1分以内（-60s <= t <= min(0, tNow)）にコース側へ出たかを検査（I旗・Z旗・U旗用）
+      let brokeLastMin = false;
+      for (let i = 0; i < path.length; i++) {
+        const pt = path[i];
+        if (pt.t < -60) continue;
+        if (pt.t > Math.min(0, tNow)) break;
+        const dB = getStartLineDistance(pt.x, pt.y, pt.hdg, state.bowOffsetM);
+        const al = getAlong(pt.x, pt.y);
+        if (dB < 0 && al >= -2 && al <= lineLen + 2) {
+          brokeLastMin = true;
+          break;
+        }
+      }
+
       // 1. スタート信号前 (tNow < 0)
       if (tNow < 0) {
-        const isOcsNow = (state.appMode !== 'run' && !isLiveWithoutLogger()) && (bowDistNow < 0);
+        const activeMode = state.appMode !== 'run' && !isLiveWithoutLogger();
+        const isRuleLatched = (rule === 'U' || rule === 'I') && brokeLastMin;
+        const isOcsNow = activeMode && (bowDistNow < 0 || isRuleLatched);
         let crossT = null;
         for (let i = 1; i < path.length; i++) {
           const p0 = path[i - 1], p1 = path[i];
           if (p0.t > tNow) break;
-          if (p1.t < -30) continue;
+          if (p1.t < -60) continue;
           const d0 = getStartLineDistance(p0.x, p0.y, p0.hdg, state.bowOffsetM);
           const d1 = getStartLineDistance(p1.x, p1.y, p1.hdg, state.bowOffsetM);
           if (d0 >= 0 && d1 < 0) {
@@ -2713,16 +2845,22 @@
           penaltyCleared: false,
           penaltyClearedT: null,
           crossT: isOcsNow ? crossT : null,
-          initialOcsCrossT: crossT
+          initialOcsCrossT: crossT,
+          zPenalty: rule === 'Z' && brokeLastMin,
+          ufdDisq: rule === 'U' && brokeLastMin,
+          rule
         };
       }
 
       // 2. スタート信号時点 (T = 0) のOCS判定
       const pt0 = getBoatPointAt(boat, 0);
       const bowDist0 = pt0 ? getStartLineDistance(pt0.x, pt0.y, pt0.hdg, state.bowOffsetM) : 10;
-      const wasOcsAtStart = bowDist0 < 0;
+      const wasOcsAtT0 = bowDist0 < 0;
+      const zPenalty = rule === 'Z' && (brokeLastMin || wasOcsAtT0);
+      const ufdDisq = rule === 'U' && (brokeLastMin || wasOcsAtT0);
+      const needsRecallAction = (rule === 'I' || rule === 'U') ? (brokeLastMin || wasOcsAtT0) : wasOcsAtT0;
 
-      if (!wasOcsAtStart) {
+      if (!needsRecallAction) {
         let crossT = null;
         for (let i = 1; i < path.length; i++) {
           const p0 = path[i - 1], p1 = path[i];
@@ -2745,16 +2883,19 @@
           penaltyCleared: false,
           penaltyClearedT: null,
           crossT,
-          initialOcsCrossT: null
+          initialOcsCrossT: null,
+          zPenalty,
+          ufdDisq: false,
+          rule
         };
       }
 
-      // 3. T = 0 で OCS だった艇：初期フライング時刻と、ペナルティー履行（艇全体のプレスタート側復帰）＆再スタート通過を検出
+      // 3. OCS（またはI旗/U旗違反）だった艇：初期フライング時刻と設定ルール別の解消時刻を検出
       let initialOcsCrossT = null;
       for (let i = 1; i < path.length; i++) {
         const p0 = path[i - 1], p1 = path[i];
         if (p0.t > 0) break;
-        if (p1.t < -30) continue;
+        if (p1.t < -60) continue;
         const d0 = getStartLineDistance(p0.x, p0.y, p0.hdg, state.bowOffsetM);
         const d1 = getStartLineDistance(p1.x, p1.y, p1.hdg, state.bowOffsetM);
         if (d0 >= 0 && d1 < 0) {
@@ -2768,54 +2909,133 @@
       let penaltyClearedT = null;
       let restartCrossT = null;
 
-      for (let i = 1; i < path.length; i++) {
-        const p1 = path[i];
-        if (p1.t <= 0) continue;
-        if (p1.t > Math.min(tNow, 95)) break;
+      if (rule === 'U') {
+        // U旗：引き返しても解消不可（UFD失格・点滅継続）
+        penaltyClearedT = null;
+      } else if (rule === '360' || rule === '720') {
+        // 360° / 720°：短時間ウィンドウ内の連続アンラップ回頭角でスピン完了を検出（コース1周での誤検出を防止）
+        const reqTurn = rule === '720' ? 690 : 345;
+        const winSec = rule === '720' ? 45 : 25;
+        const startIdx = path.findIndex(p => p.t >= 0);
+        if (startIdx >= 0) {
+          const cumHdg = [0];
+          const times = [path[startIdx].t];
+          for (let i = startIdx + 1; i < path.length; i++) {
+            const p = path[i];
+            if (p.t > Math.min(tNow, 120)) break;
+            const dHdg = angleDiff(p.hdg, path[i - 1].hdg);
+            const nextCum = cumHdg[cumHdg.length - 1] + dHdg;
+            cumHdg.push(nextCum);
+            times.push(p.t);
 
-        if (penaltyClearedT === null) {
-          const dBow = getStartLineDistance(p1.x, p1.y, p1.hdg, state.bowOffsetM);
-          const dStern = getStartLineDistance(p1.x, p1.y, p1.hdg, -sternOffsetM);
-          // バウとスターンの両方が完全にスタートラインのプレスタート側へ戻った瞬間にペナルティー履行完了
-          if (dBow >= 0.15 && dStern >= 0.15) {
-            penaltyClearedT = p1.t;
+            let minC = nextCum, maxC = nextCum;
+            for (let j = cumHdg.length - 1; j >= 0; j--) {
+              if (p.t - times[j] > winSec) break;
+              if (cumHdg[j] < minC) minC = cumHdg[j];
+              if (cumHdg[j] > maxC) maxC = cumHdg[j];
+            }
+            if ((nextCum - minC) >= reqTurn || (maxC - nextCum) >= reqTurn) {
+              penaltyClearedT = p.t;
+              break;
+            }
           }
-        } else if (restartCrossT === null) {
-          const p0 = path[i - 1];
-          const d0 = getStartLineDistance(p0.x, p0.y, p0.hdg, state.bowOffsetM);
-          const d1 = getStartLineDistance(p1.x, p1.y, p1.hdg, state.bowOffsetM);
-          if (d0 >= 0 && d1 < 0) {
-            const frac = d0 / Math.max(0.0001, d0 - d1);
-            const ct = p0.t + (p1.t - p0.t) * frac;
-            if (ct <= tNow) restartCrossT = ct;
+        }
+      } else if (rule === 'I') {
+        // I旗（RRS 30.1）：PinまたはRCの外側を通ってコース側からプレスタート側へ完全に戻った瞬間に解消
+        let roundedOutsideEnd = false;
+        for (let i = 1; i < path.length; i++) {
+          const p1 = path[i];
+          if (p1.t <= 0) continue;
+          if (p1.t > Math.min(tNow, 120)) break;
+
+          if (penaltyClearedT === null) {
+            const dBow = getStartLineDistance(p1.x, p1.y, p1.hdg, state.bowOffsetM);
+            const dStern = getStartLineDistance(p1.x, p1.y, p1.hdg, -sternOffsetM);
+            const al = getAlong(p1.x, p1.y);
+            if ((al < -0.5 || al > lineLen + 0.5) && dBow < 3.5) {
+              roundedOutsideEnd = true;
+            }
+            if (roundedOutsideEnd && dBow >= 0.15 && dStern >= 0.15) {
+              penaltyClearedT = p1.t;
+            }
+          } else if (restartCrossT === null) {
+            const p0 = path[i - 1];
+            const d0 = getStartLineDistance(p0.x, p0.y, p0.hdg, state.bowOffsetM);
+            const d1 = getStartLineDistance(p1.x, p1.y, p1.hdg, state.bowOffsetM);
+            const al = getAlong(p1.x, p1.y);
+            if (al >= -1 && al <= lineLen + 1 && d0 >= 0 && d1 < 0) {
+              const frac = d0 / Math.max(0.0001, d0 - d1);
+              const ct = p0.t + (p1.t - p0.t) * frac;
+              if (ct <= tNow) restartCrossT = ct;
+            }
+          }
+        }
+      } else {
+        // P旗 / Z旗：バウとスターンの両方がスタートラインのプレスタート側へ完全に戻った瞬間に点滅解消
+        for (let i = 1; i < path.length; i++) {
+          const p1 = path[i];
+          if (p1.t <= 0) continue;
+          if (p1.t > Math.min(tNow, 110)) break;
+
+          if (penaltyClearedT === null) {
+            const dBow = getStartLineDistance(p1.x, p1.y, p1.hdg, state.bowOffsetM);
+            const dStern = getStartLineDistance(p1.x, p1.y, p1.hdg, -sternOffsetM);
+            if (dBow >= 0.15 && dStern >= 0.15) {
+              penaltyClearedT = p1.t;
+            }
+          } else if (restartCrossT === null) {
+            const p0 = path[i - 1];
+            const d0 = getStartLineDistance(p0.x, p0.y, p0.hdg, state.bowOffsetM);
+            const d1 = getStartLineDistance(p1.x, p1.y, p1.hdg, state.bowOffsetM);
+            if (d0 >= 0 && d1 < 0) {
+              const frac = d0 / Math.max(0.0001, d0 - d1);
+              const ct = p0.t + (p1.t - p0.t) * frac;
+              if (ct <= tNow) restartCrossT = ct;
+            }
           }
         }
       }
 
       const penaltyCleared = penaltyClearedT !== null && tNow >= penaltyClearedT;
       const isOcsNow = (state.appMode !== 'run' && !isLiveWithoutLogger()) && !penaltyCleared;
+      const isSpinRule = (rule === '360' || rule === '720');
+      const effectiveCrossT = penaltyCleared
+        ? (isSpinRule ? initialOcsCrossT : restartCrossT)
+        : initialOcsCrossT;
 
       return {
         isOcsNow,
         wasOcsAtStart: true,
         penaltyCleared,
         penaltyClearedT,
-        crossT: penaltyCleared ? restartCrossT : initialOcsCrossT,
-        initialOcsCrossT
+        crossT: effectiveCrossT,
+        initialOcsCrossT,
+        zPenalty,
+        ufdDisq,
+        rule
       };
     }
 
     /**
      * スタート加速評価（30秒以内）
-     * ペナルティー履行して再スタートした艇は、再スタート通過以降の立ち上がりを評価
+     * ペナルティー履行した艇は、再スタート通過（または360°/720°回転完了）以降の立ち上がりを評価
      */
     function getStartAccelMetric(boat, tNow) {
       if (tNow < 0) return { label: '---', done: false, status: 'wait' };
       const st = getBoatStartState(boat, tNow);
-      if (st.penaltyCleared && st.crossT === null) {
+      if (st.ufdDisq) {
+        return { label: 'UFD失格', done: true, status: 'miss' };
+      }
+      const isSpinRule = (st.rule === '360' || st.rule === '720');
+      if (st.wasOcsAtStart && !st.penaltyCleared && boat.path.some(p => p.t <= tNow && p.leg === 0.5)) {
+        return { label: isSpinRule ? `${st.rule}°中` : '引き返し', done: false, status: 'measuring' };
+      }
+      if (!isSpinRule && st.penaltyCleared && st.crossT === null) {
         return { label: '再スタート中', done: false, status: 'measuring' };
       }
-      const baseT = (st.penaltyCleared && st.crossT !== null) ? st.crossT : 0;
+      const baseT = st.penaltyCleared
+        ? (isSpinRule ? (st.penaltyClearedT || 0) : (st.crossT !== null ? st.crossT : 0))
+        : 0;
       const windowEnd = baseT + 30;
       const limitT = Math.min(windowEnd, Math.max(baseT, tNow));
 
@@ -3696,32 +3916,49 @@
           });
         }
 
-        const isVisible = state.visibleBoatIds.has(boat.id);
-        card.classList.toggle('focused', boat.id === state.focusedBoatId);
-        card.classList.toggle('hidden-boat', !isVisible);
-        const chk = card.querySelector('.boat-chk');
-        if (chk.checked !== isVisible) chk.checked = isVisible;
+        // カードの表示チェック・フォーカス・順位・OCS黄色点滅クラスを同期
+        const isVis = state.visibleBoatIds.has(boat.id);
+        card.classList.toggle('focused', state.focusedBoatId === boat.id);
+        card.classList.toggle('hidden-boat', !isVis);
 
-        card.querySelector('.boat-rank').textContent = `#${rank}`;
-        card.querySelector('.boat-sail').classList.toggle('ocs-blink', ocs);
+        const chkEl = card.querySelector('.boat-chk');
+        if (chkEl && chkEl.checked !== isVis) chkEl.checked = isVis;
 
-        // バッジ判定（ペナルティー引き返し中・履行完了・リコール解消にも対応）
+        const rankEl = card.querySelector('.boat-rank');
+        if (rankEl) rankEl.textContent = `#${rank}`;
+
+        const sailEl = card.querySelector('.boat-sail');
+        if (sailEl) sailEl.classList.toggle('ocs-blink', ocs);
+
+        // バッジ判定（360°/720°/P旗/I旗/Z旗/U旗の引き返し・回転・履行完了に対応）
         const badge = card.querySelector('.boat-badge');
         badge.className = 'boat-badge';
-        if (boat.finishTime !== null && state.currentTime >= boat.finishTime) {
-          badge.textContent = 'フィニッシュ';
+        const isSpinRule = (state.recallRule === '360' || state.recallRule === '720');
+        if (startState && startState.ufdDisq) {
+          badge.textContent = 'UFD (U旗)';
+          badge.classList.add('ocs');
+        } else if (boat.finishTime !== null && state.currentTime >= boat.finishTime) {
+          badge.textContent = (startState && startState.zPenalty) ? 'FIN (Z旗+20%)' : 'フィニッシュ';
           badge.classList.add('fin');
         } else if (ocs) {
-          if (state.currentTime < 0) badge.textContent = 'OCS警告';
-          else if (pt.leg === 0.5) badge.textContent = 'OCS (引き返し)';
-          else badge.textContent = 'OCS';
+          if (state.currentTime < 0) {
+            badge.textContent = (startState && startState.zPenalty) ? 'OCS (Z旗20%)' : 'OCS警告';
+          } else if (pt.leg === 0.5) {
+            badge.textContent = isSpinRule
+              ? `OCS (${state.recallRule}°中)`
+              : (state.recallRule === 'I' ? 'OCS (I旗エンドへ)' : 'OCS (引き返し)');
+          } else {
+            badge.textContent = (startState && startState.zPenalty) ? 'OCS (Z旗+20%)' : 'OCS';
+          }
           badge.classList.add('ocs');
-        } else if (startState && startState.penaltyCleared && crossT === null) {
-          badge.textContent = 'ペナルティ履行';
+        } else if (!isSpinRule && startState && startState.penaltyCleared && crossT === null) {
+          badge.textContent = `履行済 (${state.recallRule}旗)`;
           badge.classList.add('clr');
         } else if (state.appMode === 'start') {
           if (startState && startState.penaltyCleared) {
-            badge.textContent = 'リコール解消';
+            badge.textContent = (startState.zPenalty)
+              ? '解消 (Z旗+20%)'
+              : (isSpinRule ? `解消 (${state.recallRule}°)` : `解消 (${state.recallRule}旗)`);
             badge.classList.add('ok');
           } else {
             const acc = getStartAccelMetric(boat, state.currentTime);
@@ -3730,8 +3967,11 @@
             else if (acc.status === 'miss') { badge.textContent = acc.label; badge.classList.add('blk'); }
             else { badge.textContent = 'スタート前'; }
           }
-        } else if (startState && startState.penaltyCleared && crossT !== null && state.currentTime <= crossT + 20) {
-          badge.textContent = 'リコール解消';
+        } else if (startState && startState.zPenalty) {
+          badge.textContent = 'Z旗 (+20%)';
+          badge.classList.add('blk');
+        } else if (startState && startState.penaltyCleared && startState.penaltyClearedT !== null && state.currentTime <= startState.penaltyClearedT + 22) {
+          badge.textContent = isSpinRule ? `解消 (${state.recallRule}°)` : `解消 (${state.recallRule}旗)`;
           badge.classList.add('ok');
         } else if (pt.blanket) {
           badge.textContent = 'ブランケット';
@@ -3760,7 +4000,11 @@
         if (state.appMode === 'start') {
           l1.textContent = 'スタート距離'; v1.innerHTML = startDistStr;
           l2.textContent = '通過秒数';
-          if (startState && startState.penaltyCleared && crossT === null) {
+          if (startState && startState.ufdDisq) {
+            v2.innerHTML = `<span style="color:var(--red);">UFD</span>`;
+          } else if (isSpinRule && startState && startState.penaltyCleared && startState.penaltyClearedT !== null) {
+            v2.innerHTML = `<span style="color:var(--green);">解消 +${startState.penaltyClearedT.toFixed(1)}s</span>`;
+          } else if (!isSpinRule && startState && startState.penaltyCleared && crossT === null) {
             v2.innerHTML = `<span style="color:var(--accent);">再スタート</span>`;
           } else if (crossT !== null && state.currentTime >= crossT) {
             v2.innerHTML = `<span style="color:${ocs ? 'var(--red)' : 'var(--green)'};">${crossT >= 0 ? '+' : ''}${crossT.toFixed(1)}s</span>`;
@@ -4003,6 +4247,40 @@
         b.classList.toggle('active', b.dataset.trail === valStr);
       });
       renderMap();
+    }
+
+    function setRecallRule(rule, options = {}) {
+      const { silent = false } = options;
+      if (!RECALL_RULES[rule]) return;
+      state.recallRule = rule;
+      const info = RECALL_RULES[rule];
+
+      document.querySelectorAll('#recall-rule-row .chip-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.rrule === rule);
+      });
+      const badge = document.getElementById('recall-rule-badge');
+      const desc = document.getElementById('recall-rule-desc');
+      const hintRule = document.getElementById('hint-recall-rule');
+      if (badge) badge.textContent = info.badge;
+      if (desc) desc.textContent = info.desc;
+      if (hintRule) hintRule.textContent = info.label;
+
+      // ペナルティー履行デモ（レースデモ② / R1履歴 / スタート履歴）表示中は設定した解消法の動きを再生成
+      if (state.simPenaltyMode) {
+        const keepT = state.currentTime;
+        generateSimulationData({ penaltyDemo: true });
+        state.currentTime = Math.min(keepT, getActiveEndTime());
+        const slider = document.getElementById('time-slider');
+        if (slider) slider.value = state.currentTime;
+      }
+
+      updateHeaderAndSummary();
+      updateTelemetryCards();
+      renderMap();
+      renderShiftGraph();
+      if (!silent) {
+        showToast(`リコール解消法を「${info.badge}」に設定しました`);
+      }
     }
 
     function updateSpeedButtonsForSession() {
@@ -4464,6 +4742,11 @@
       document.getElementById('hud-cd-sound').addEventListener('click', toggleSound);
       document.getElementById('panel-cd-sound').addEventListener('click', toggleSound);
 
+      // スタートリコール解消法（360° / 720° / P旗 / I旗 / Z旗 / U旗）
+      document.querySelectorAll('#recall-rule-row .chip-btn').forEach(b => {
+        b.addEventListener('click', () => setRecallRule(b.dataset.rrule));
+      });
+
       // 加速判定方式（①目標艇速到達 / ②加速ピーク頭打ち）
       document.querySelectorAll('#accel-method-row .chip-btn').forEach(b => {
         b.addEventListener('click', () => {
@@ -4648,7 +4931,8 @@
         initInteractions();
         bindEvents();
         setBowOffset(state.bowOffsetM);
-        setStartTimerConfig(3, 0);     // デフォルト3分＋0秒
+        setStartTimerConfig(3, 10);    // デフォルト3分＋10秒（03:10）
+        setRecallRule('360', { silent: true }); // デフォルト解消法 360°
         setTrailDuration('60');        // デフォルト航跡60s
         syncModeHighlightUI();
         updateSpeedButtonsForSession();
