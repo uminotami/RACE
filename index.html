@@ -1347,11 +1347,270 @@
     }
 
     /* ============================================================
+       ロガー登録 & 選手名簿管理 UI
+       ============================================================ */
+    .boat-logger-tag {
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: var(--accent);
+      font-size: 9.5px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .subview-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 3px;
+      border-radius: 9px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+    }
+
+    .subview-btn {
+      padding: 6px 8px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: var(--text-sub);
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .subview-btn.active {
+      background: var(--accent);
+      color: #051629;
+    }
+
+    .logger-quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .lg-jump-chip {
+      padding: 4px 7px;
+      border-radius: 7px;
+      border: 1px solid var(--border-light);
+      background: var(--bg-input);
+      color: var(--text-sub);
+      font-size: 10px;
+      font-weight: 800;
+      cursor: pointer;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lg-jump-chip.assigned {
+      border-color: rgba(52, 211, 153, 0.55);
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--green);
+    }
+
+    .logger-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 8px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .logger-card.unassigned {
+      background: rgba(16, 36, 64, 0.52);
+      border-style: dashed;
+    }
+
+    .logger-card.flash-focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35);
+    }
+
+    .logger-card-head {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .logger-id-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .logger-card.unassigned .logger-id-pill {
+      background: var(--bg-input);
+      border-color: var(--border);
+      color: var(--text-sub);
+    }
+
+    .logger-select {
+      flex: 1;
+      min-width: 0;
+      padding: 5px 7px;
+      border-radius: 8px;
+      border: 1px solid var(--border-light);
+      background: var(--bg-input);
+      color: var(--text-main);
+      font-size: 16px; /* iOS Safari 自動ズーム防止 */
+      font-weight: 700;
+    }
+
+    .logger-select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .logger-edit-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .lg-field {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .lg-label {
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--text-sub);
+      white-space: nowrap;
+    }
+
+    .lg-input {
+      width: 100%;
+      padding: 5px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border-light);
+      background: var(--bg-input);
+      color: var(--text-main);
+      font-size: 16px; /* iOS Safari 自動ズーム防止 */
+      font-weight: 800;
+    }
+
+    .lg-input:focus,
+    .lg-bow-input:focus,
+    .lg-textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .lg-bow-input {
+      width: 64px;
+      padding: 5px 6px;
+      border-radius: 7px;
+      border: 1px solid var(--border-light);
+      background: var(--bg-input);
+      color: var(--text-main);
+      font-size: 16px; /* iOS Safari 自動ズーム防止 */
+      font-weight: 800;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lg-color-input {
+      width: 32px;
+      height: 30px;
+      padding: 2px;
+      border-radius: 7px;
+      border: 1px solid var(--border-light);
+      background: var(--bg-input);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .lg-textarea {
+      width: 100%;
+      padding: 7px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border-light);
+      background: var(--bg-input);
+      color: var(--text-main);
+      font-size: 13px;
+      font-family: monospace;
+      resize: vertical;
+    }
+
+    .mini-action-btn {
+      padding: 4px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border-light);
+      background: var(--bg-input);
+      color: var(--text-sub);
+      font-size: 10px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .mini-action-btn.accent {
+      border-color: rgba(56, 189, 248, 0.5);
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+    }
+
+    .mini-action-btn.danger {
+      border-color: rgba(248, 113, 113, 0.45);
+      color: var(--red);
+    }
+
+    .sailor-row {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .sailor-row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    /* ============================================================
        レスポンシブ（iPhone / モバイル縦画面対応）
        ============================================================ */
     @media (max-width: 960px) {
       .header-metrics {
         display: none;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .topbar {
+        padding: 6px 8px;
+        gap: 6px;
+        min-height: 46px;
+      }
+
+      .tab-btn {
+        font-size: 10.5px;
+        padding: 10px 2px;
       }
     }
 
@@ -1580,6 +1839,7 @@
         <div class="panel-tabs">
           <button class="tab-btn active" data-tab="live" type="button">ライブ解析</button>
           <button class="tab-btn" data-tab="marks" type="button">マーク設置</button>
+          <button class="tab-btn" data-tab="loggers" type="button">ロガー登録</button>
           <button class="tab-btn" data-tab="settings" type="button">風・設定</button>
           <button id="tab-close-btn" class="tab-close-mobile" type="button" aria-label="パネルを閉じる">×</button>
         </div>
@@ -1641,13 +1901,99 @@
           <div id="marks-list" style="display:flex; flex-direction:column; gap:7px;"></div>
         </div>
 
-        <!-- タブ3：風・設定 -->
+        <!-- タブ3：ロガー登録（ロガー番号 × セールナンバー・選手名・バウ距離紐付け） -->
+        <div id="tab-loggers" class="tab-body">
+          <div class="cfg-card">
+            <div class="cfg-head">
+              <div class="cfg-title">📡 ロガー割当 &amp; 選手登録</div>
+              <span id="logger-active-badge" class="cfg-badge">出艇 10 / 12台</span>
+            </div>
+            <div class="subview-switch" id="logger-subview-switch">
+              <button class="subview-btn active" data-lview="assign" type="button">📡 ロガー割当</button>
+              <button class="subview-btn" data-lview="roster" type="button">👤 選手名簿</button>
+            </div>
+            <div id="logger-subview-desc" class="cfg-desc">
+              ロガー番号（L01〜）ごとに選手をプルダウンで割り当てます。載せ替え・予備機交換や個別バウ距離も即座に反映・自動保存されます。
+            </div>
+          </div>
+
+          <!-- サブビュー1：ロガー割当リスト -->
+          <div id="logger-assign-view" style="display:flex; flex-direction:column; gap:8px;">
+            <div class="cfg-card" style="padding:8px 10px; gap:6px;">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                <span style="font-size:10.5px; font-weight:800; color:var(--text-sub);">番号ジャンプ（緑=出艇割当済）</span>
+                <div style="display:flex; gap:4px;">
+                  <button id="unassign-all-loggers-btn" class="mini-action-btn" type="button">全解除</button>
+                  <button id="add-logger-unit-btn" class="mini-action-btn accent" type="button">＋機器追加</button>
+                </div>
+              </div>
+              <div id="logger-quick-chips" class="logger-quick-chips"></div>
+            </div>
+
+            <div id="logger-cards-container" style="display:flex; flex-direction:column; gap:7px;"></div>
+          </div>
+
+          <!-- サブビュー2：選手名簿（登録・編集・JSON共有） -->
+          <div id="logger-roster-view" style="display:none; flex-direction:column; gap:8px;">
+            <div class="cfg-card">
+              <div class="cfg-head">
+                <div class="cfg-title">＋ 新規選手を名簿に登録</div>
+                <span id="roster-count-badge" class="cfg-badge">12名 登録済</span>
+              </div>
+              <div class="logger-edit-grid">
+                <div class="lg-field">
+                  <label class="lg-label" for="new-sailor-sail">セールナンバー</label>
+                  <input id="new-sailor-sail" class="lg-input" type="text" placeholder="例: JPN 3810" maxlength="16" />
+                </div>
+                <div class="lg-field">
+                  <label class="lg-label" for="new-sailor-name">選手名</label>
+                  <input id="new-sailor-name" class="lg-input" type="text" placeholder="例: Kaito" maxlength="18" />
+                </div>
+              </div>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                <div style="display:flex; align-items:center; gap:5px;">
+                  <span class="lg-label">バウ:</span>
+                  <input id="new-sailor-bow" class="lg-bow-input" type="number" inputmode="decimal" step="0.1" min="0" max="10" value="1.0" />
+                  <span class="lg-label">m</span>
+                  <input id="new-sailor-color" class="lg-color-input" type="color" value="#38bdf8" aria-label="表示カラー" />
+                </div>
+                <button id="add-sailor-btn" class="gps-place-btn" type="button">＋ 名簿に追加</button>
+              </div>
+            </div>
+
+            <div id="sailor-roster-list" style="display:flex; flex-direction:column; gap:6px;"></div>
+
+            <div class="cfg-card">
+              <div class="cfg-head">
+                <div class="cfg-title">💾 登録データの保存・共有</div>
+                <span class="cfg-badge" style="color:var(--green); border-color:rgba(52,211,153,0.4); background:rgba(16,185,129,0.12);">自動保存ON</span>
+              </div>
+              <div class="cfg-desc">
+                登録内容はブラウザに自動保存されます。JSONコピーで他のiPhone/iPadへ名簿とロガー割当を移行できます。
+              </div>
+              <div class="mark-btn-row">
+                <button id="copy-registry-btn" class="chip-btn" type="button">📋 JSONコピー</button>
+                <button id="toggle-import-registry-btn" class="chip-btn" type="button">📥 JSON読込</button>
+                <button id="reset-registry-btn" class="chip-btn" type="button" style="color:var(--red);">↺ 初期データに戻す</button>
+              </div>
+              <div id="import-registry-box" style="display:none; flex-direction:column; gap:6px; margin-top:4px;">
+                <textarea id="import-registry-textarea" class="lg-textarea" rows="3" placeholder="コピーしたJSONデータをここに貼り付け"></textarea>
+                <button id="apply-import-registry-btn" class="gps-place-btn avg" type="button">読み込んで反映</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- タブ4：風・設定 -->
         <div id="tab-settings" class="tab-body">
           <!-- ロガー〜バウ距離補正 -->
           <div class="cfg-card">
             <div class="cfg-head">
               <div class="cfg-title">📏 ロガー〜バウ（艇首）距離</div>
               <span id="bow-offset-badge" class="cfg-badge">1.0m 補正</span>
+            </div>
+            <div class="cfg-desc">
+              全ロガーの基準バウ距離を一括変更します（艇ごとの個別バウ距離は「ロガー登録」タブで設定可能）。
             </div>
             <div class="cfg-desc">
               ロガー設置位置から艇首先端までの距離を入力します。スタートライン残距離・通過秒数・OCS判定へ反映されます。
@@ -1885,15 +2231,109 @@
       }
     };
 
+    // ロガー＆選手名簿のローカル保存キーと初期マスター定義
+    const REGISTRY_STORAGE_KEY = 'dinghy_coach_logger_registry_v1';
+
+    const DEFAULT_SAILORS = [
+      { sailorId: 'S01', sail: 'JPN 3550', skipper: 'Rui',   bowOffsetM: 1.0, color: '#22d3ee' },
+      { sailorId: 'S02', sail: 'JPN 4102', skipper: 'Sota',  bowOffsetM: 1.0, color: '#34d399' },
+      { sailorId: 'S03', sail: 'JPN 2981', skipper: 'Yuto',  bowOffsetM: 1.0, color: '#38bdf8' },
+      { sailorId: 'S04', sail: 'JPN 3446', skipper: 'Haru',  bowOffsetM: 1.0, color: '#facc15' },
+      { sailorId: 'S05', sail: 'SGP 150',  skipper: 'Ethan', bowOffsetM: 1.0, color: '#f472b6' },
+      { sailorId: 'S06', sail: 'AUS 772',  skipper: 'Mia',   bowOffsetM: 1.0, color: '#a78bfa' },
+      { sailorId: 'S07', sail: 'NZL 319',  skipper: 'Koa',   bowOffsetM: 1.0, color: '#2dd4bf' },
+      { sailorId: 'S08', sail: 'KOR 512',  skipper: 'Min',   bowOffsetM: 1.0, color: '#fb7185' },
+      { sailorId: 'S09', sail: 'THA 93',   skipper: 'Niran', bowOffsetM: 1.0, color: '#fb923c' },
+      { sailorId: 'S10', sail: 'HKG 804',  skipper: 'Leo',   bowOffsetM: 1.0, color: '#f59e0b' },
+      { sailorId: 'S11', sail: 'JPN 3610', skipper: 'Ren',   bowOffsetM: 1.1, color: '#60a5fa' },
+      { sailorId: 'S12', sail: 'JPN 3705', skipper: 'Mei',   bowOffsetM: 1.0, color: '#4ade80' }
+    ];
+
+    // 各ロガー枠に対応するシミュレーション航走プロファイル（0〜9は従来10艇と同一、10〜11は予備機枠）
+    const SLOT_PROFILES = [
+      {
+        startX: -12, startY: -6.1, accelStartT: -10.8, baseUpKt: 4.58, baseReachKt: 5.38, baseDownKt: 4.66,
+        leg1Tacks: [{ y: 65 }, { y: 175 }], leg2Lane: -15, gate: '4S',
+        leg3Plan: [{ x: -46, y: 150 }, { x: -34, y: 89 }],
+        leg4Tacks: [{ y: 120 }, { y: 230 }], finishOffsetX: -7, scatterZone: { x: -64, y: 422 }
+      },
+      {
+        startX: 16, startY: -8.2, accelStartT: -8.0, baseUpKt: 4.52, baseReachKt: 5.26, baseDownKt: 4.58,
+        leg1Tacks: [{ y: 48 }, { y: 138 }], leg2Lane: -6, gate: '4P',
+        leg3Plan: [],
+        leg4Tacks: [{ y: 105 }, { y: 215 }], finishOffsetX: 4, scatterZone: { x: 64, y: 422 }
+      },
+      {
+        startX: -2, startY: -7.9, accelStartT: -7.8, baseUpKt: 4.50, baseReachKt: 5.28, baseDownKt: 4.60,
+        leg1Tacks: [{ y: 55 }, { y: 150 }, { y: 225 }], leg2Lane: -11, gate: '4S',
+        leg3Plan: [{ x: -32, y: 146 }],
+        leg4Tacks: [{ y: 135 }, { y: 245 }], finishOffsetX: -2, scatterZone: { x: -82, y: 408 }
+      },
+      {
+        startX: -24, startY: -8.6, accelStartT: -7.6, baseUpKt: 4.46, baseReachKt: 5.18, baseDownKt: 4.52,
+        leg1Tacks: [{ y: 78 }, { y: 185 }], leg2Lane: -2, gate: '4P',
+        leg3Plan: [{ x: -50, y: 154 }, { x: -38, y: 94 }],
+        leg4Tacks: [{ y: 112 }, { y: 210 }], finishOffsetX: 8, scatterZone: { x: 80, y: 408 }
+      },
+      {
+        startX: 28, startY: -8.8, accelStartT: -7.4, baseUpKt: 4.44, baseReachKt: 5.20, baseDownKt: 4.50,
+        leg1Tacks: [{ y: 42 }, { y: 128 }], leg2Lane: 4, gate: '4S',
+        leg3Plan: [{ x: -38, y: 148 }],
+        leg4Tacks: [{ y: 145 }, { y: 255 }], finishOffsetX: -10, scatterZone: { x: -56, y: 432 }
+      },
+      {
+        startX: 8, startY: -9.1, accelStartT: -7.3, baseUpKt: 4.41, baseReachKt: 5.15, baseDownKt: 4.56,
+        leg1Tacks: [{ y: 60 }, { y: 162 }], leg2Lane: 9, gate: '4S',
+        leg3Plan: [],
+        leg4Tacks: [{ y: 100 }, { y: 205 }], finishOffsetX: -4, scatterZone: { x: -74, y: 416 }
+      },
+      {
+        startX: -32, startY: -9.3, accelStartT: -7.1, baseUpKt: 4.38, baseReachKt: 5.14, baseDownKt: 4.46,
+        leg1Tacks: [{ y: 88 }, { y: 192 }], leg2Lane: 13, gate: '4P',
+        leg3Plan: [{ x: -42, y: 144 }, { x: -24, y: 92 }],
+        leg4Tacks: [{ y: 125 }, { y: 235 }], finishOffsetX: 2, scatterZone: { x: 56, y: 434 }
+      },
+      {
+        startX: 36, startY: -9.5, accelStartT: -7.0, baseUpKt: 4.35, baseReachKt: 5.10, baseDownKt: 4.54,
+        leg1Tacks: [{ y: 36 }, { y: 118 }, { y: 200 }], leg2Lane: -18, gate: '4P',
+        leg3Plan: [],
+        leg4Tacks: [{ y: 140 }, { y: 250 }], finishOffsetX: 10, scatterZone: { x: 76, y: 418 }
+      },
+      {
+        startX: -20, startY: -9.8, accelStartT: -6.8, baseUpKt: 4.33, baseReachKt: 5.06, baseDownKt: 4.43,
+        leg1Tacks: [{ y: 70 }, { y: 168 }], leg2Lane: 7, gate: '4S',
+        leg3Plan: [{ x: -28, y: 138 }],
+        leg4Tacks: [{ y: 118 }, { y: 222 }], finishOffsetX: -8, scatterZone: { x: -62, y: 414 }
+      },
+      {
+        startX: 22, startY: -10.1, accelStartT: -6.6, baseUpKt: 4.30, baseReachKt: 5.04, baseDownKt: 4.52,
+        leg1Tacks: [{ y: 52 }, { y: 145 }], leg2Lane: 16, gate: '4S',
+        leg3Plan: [],
+        leg4Tacks: [{ y: 130 }, { y: 238 }], finishOffsetX: 5, scatterZone: { x: 62, y: 412 }
+      },
+      {
+        startX: -7, startY: -8.4, accelStartT: -7.7, baseUpKt: 4.47, baseReachKt: 5.21, baseDownKt: 4.55,
+        leg1Tacks: [{ y: 62 }, { y: 158 }], leg2Lane: -9, gate: '4S',
+        leg3Plan: [{ x: -36, y: 146 }],
+        leg4Tacks: [{ y: 116 }, { y: 226 }], finishOffsetX: -5, scatterZone: { x: -70, y: 426 }
+      },
+      {
+        startX: 12, startY: -8.9, accelStartT: -7.2, baseUpKt: 4.42, baseReachKt: 5.16, baseDownKt: 4.51,
+        leg1Tacks: [{ y: 50 }, { y: 142 }], leg2Lane: 11, gate: '4P',
+        leg3Plan: [{ x: -44, y: 150 }, { x: -30, y: 92 }],
+        leg4Tacks: [{ y: 128 }, { y: 236 }], finishOffsetX: 6, scatterZone: { x: 70, y: 426 }
+      }
+    ];
+
     const state = {
       appMode: 'race',           // 'run' | 'start' | 'race'
       sessionMode: 'demo',       // SESSION_META のキー
-      simPenaltyMode: false,     // true のとき JPN 3550 がリコール解消（ペナルティ履行）を実施
+      simPenaltyMode: false,     // true のとき 1番スロット艇がリコール解消（ペナルティ履行）を実施
       recallRule: '360',         // '360' | '720' | 'P' | 'I' | 'Z' | 'U'（デフォルト360°）
       colorMode: 'axis',         // 'axis' | 'sog' | 'boat'
       baseWindDir: 0,            // 基準風軸（°、0=北）
       baseTackAngle: 45,         // 基準タック角（°）
-      bowOffsetM: 1.0,           // ロガー〜バウ（艇首）距離（m）
+      bowOffsetM: 1.0,           // ロガー〜バウ（艇首）基準距離（m）
       trailDurationSec: 60,      // 航跡表示秒数（null=全表示、デフォルト60s）
       startAccelMethod: 'peak',  // 'target' | 'peak'（デフォルトは加速ピーク頭打ち）
       targetSogMode: 'auto',     // 'auto' | 'manual'
@@ -1902,6 +2342,12 @@
       showWindArrows: true,
       showLaylines: true,
       showGrid: true,
+
+      // ロガー＆選手登録状態
+      sailors: [],
+      loggers: [],
+      loggerSubView: 'assign',   // 'assign' | 'roster'
+      resetConfirmUntil: 0,
 
       // タイムライン再生状態
       simStartTime: -60,
@@ -2104,6 +2550,666 @@
       return state.targetSogMode === 'manual' ? state.manualTargetSog : state.autoTargetSog;
     }
 
+    function getBoatBowOffset(boat) {
+      return (boat && Number.isFinite(boat.bowOffsetM)) ? boat.bowOffsetM : state.bowOffsetM;
+    }
+
+    /* ============================================================
+       2.5 ロガー番号 × セールナンバー・選手名 登録管理
+       ============================================================ */
+    function createDefaultLoggers(sailors) {
+      const list = [];
+      for (let i = 0; i < 12; i++) {
+        const numStr = String(i + 1).padStart(2, '0');
+        const assignedSailor = i < 10 ? sailors[i] : null; // L01〜L10は初期割当、L11・L12は予備機待機
+        list.push({
+          loggerId: `LOG-${numStr}`,
+          shortLabel: `L${numStr}`,
+          slotIdx: i,
+          active: Boolean(assignedSailor),
+          sailorId: assignedSailor ? assignedSailor.sailorId : '',
+          sail: assignedSailor ? assignedSailor.sail : '',
+          skipper: assignedSailor ? assignedSailor.skipper : '',
+          bowOffsetM: assignedSailor ? assignedSailor.bowOffsetM : 1.0,
+          color: assignedSailor ? assignedSailor.color : '#38bdf8'
+        });
+      }
+      return list;
+    }
+
+    function initLoggerRegistry() {
+      try {
+        const raw = localStorage.getItem(REGISTRY_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.sailors) && Array.isArray(parsed.loggers) && parsed.loggers.length > 0) {
+            state.sailors = parsed.sailors;
+            state.loggers = parsed.loggers;
+            return;
+          }
+        }
+      } catch (e) {
+        // localStorage制限環境ではメモリ初期値を使用
+      }
+      state.sailors = JSON.parse(JSON.stringify(DEFAULT_SAILORS));
+      state.loggers = createDefaultLoggers(state.sailors);
+    }
+
+    function saveLoggerRegistry() {
+      try {
+        localStorage.setItem(REGISTRY_STORAGE_KEY, JSON.stringify({
+          sailors: state.sailors,
+          loggers: state.loggers
+        }));
+      } catch (e) {
+        // 保存不可環境では無視
+      }
+    }
+
+    function switchSideTab(tabName) {
+      if (!state.panelOpen) setPanelOpen(true);
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.tab === tabName);
+      });
+      document.querySelectorAll('.tab-body').forEach(body => {
+        body.classList.toggle('active', body.id === `tab-${tabName}`);
+      });
+    }
+
+    function setLoggerSubView(view) {
+      state.loggerSubView = view;
+      document.querySelectorAll('#logger-subview-switch .subview-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.lview === view);
+      });
+      const assignBox = document.getElementById('logger-assign-view');
+      const rosterBox = document.getElementById('logger-roster-view');
+      const desc = document.getElementById('logger-subview-desc');
+      if (assignBox) assignBox.style.display = view === 'assign' ? 'flex' : 'none';
+      if (rosterBox) rosterBox.style.display = view === 'roster' ? 'flex' : 'none';
+      if (desc) {
+        desc.textContent = view === 'assign'
+          ? 'ロガー番号（L01〜）ごとに選手をプルダウンで割り当てます。載せ替え・予備機交換や個別バウ距離も即座に反映・自動保存されます。'
+          : 'チームの選手名簿を管理します。名簿に登録しておくと、出艇前のロガー載せ替えがプルダウン選択だけで完了します。';
+      }
+    }
+
+    function updateLoggerSummaryBadges() {
+      const assignedCount = state.loggers.filter(l => l.active && l.sail.trim()).length;
+      const badge = document.getElementById('logger-active-badge');
+      if (badge) badge.textContent = `出艇 ${assignedCount} / ${state.loggers.length}台`;
+      const rBadge = document.getElementById('roster-count-badge');
+      if (rBadge) rBadge.textContent = `${state.sailors.length}名 登録済`;
+    }
+
+    /**
+     * テキスト・色・バウ距離の編集中に再生タイムラインや入力フォーカスを止めず即座にマップ＆カードへ反映
+     */
+    function applyLoggerMetadataToActiveBoats() {
+      const byId = new Map(state.loggers.map(l => [l.loggerId, l]));
+      state.boats.forEach(b => {
+        const lg = byId.get(b.loggerId);
+        if (!lg) return;
+        b.sail = lg.sail.trim() || lg.shortLabel;
+        b.skipper = (lg.skipper || '').trim();
+        b.color = lg.color || '#38bdf8';
+        b.bowOffsetM = Number.isFinite(lg.bowOffsetM) ? lg.bowOffsetM : state.bowOffsetM;
+      });
+      updateLoggerSummaryBadges();
+      updateHeaderAndSummary();
+      updateTelemetryCards();
+      renderMap();
+    }
+
+    /**
+     * ロガーに対する選手のプルダウン割当・載せ替え処理
+     */
+    function assignSailorToLogger(loggerId, selectedVal) {
+      const lg = state.loggers.find(l => l.loggerId === loggerId);
+      if (!lg) return;
+
+      if (!selectedVal) {
+        // 未割当（待機）に変更
+        lg.active = false;
+        lg.sailorId = '';
+        lg.sail = '';
+        lg.skipper = '';
+        saveLoggerRegistry();
+        generateSimulationData({ penaltyDemo: state.simPenaltyMode, keepTime: true });
+        renderLoggersTab();
+        updateHeaderAndSummary();
+        updateTelemetryCards();
+        renderMap();
+        renderShiftGraph();
+        showToast(`${lg.shortLabel} を未割当（待機）にしました`);
+        return;
+      }
+
+      if (selectedVal === '__custom__') {
+        lg.active = true;
+        lg.sailorId = '__custom__';
+        if (!lg.sail.trim()) lg.sail = `JPN ${3800 + lg.slotIdx}`;
+        if (!lg.skipper.trim()) lg.skipper = 'Guest';
+        saveLoggerRegistry();
+        generateSimulationData({ penaltyDemo: state.simPenaltyMode, keepTime: true });
+        renderLoggersTab();
+        updateHeaderAndSummary();
+        updateTelemetryCards();
+        renderMap();
+        renderShiftGraph();
+        showToast(`${lg.shortLabel} をゲスト手入力に設定しました`);
+        return;
+      }
+
+      const sailor = state.sailors.find(s => s.sailorId === selectedVal);
+      if (!sailor) return;
+
+      // 既に別ロガーへ同じ選手が割り当てられていれば自動で解除（載せ替え）
+      let prevLoggerLabel = null;
+      state.loggers.forEach(other => {
+        if (other.loggerId !== loggerId && other.sailorId === sailor.sailorId) {
+          prevLoggerLabel = other.shortLabel;
+          other.active = false;
+          other.sailorId = '';
+          other.sail = '';
+          other.skipper = '';
+        }
+      });
+
+      lg.active = true;
+      lg.sailorId = sailor.sailorId;
+      lg.sail = sailor.sail;
+      lg.skipper = sailor.skipper;
+      lg.bowOffsetM = Number.isFinite(sailor.bowOffsetM) ? sailor.bowOffsetM : state.bowOffsetM;
+      lg.color = sailor.color || '#38bdf8';
+
+      saveLoggerRegistry();
+      generateSimulationData({ penaltyDemo: state.simPenaltyMode, keepTime: true });
+      renderLoggersTab();
+      updateHeaderAndSummary();
+      updateTelemetryCards();
+      renderMap();
+      renderShiftGraph();
+
+      if (prevLoggerLabel) {
+        showToast(`${sailor.sail} (${sailor.skipper}) を ${prevLoggerLabel} → ${lg.shortLabel} に載せ替えました`);
+      } else {
+        showToast(`${lg.shortLabel} に ${sailor.sail} (${sailor.skipper}) を割り当てました`);
+      }
+    }
+
+    function renderLoggerQuickChips() {
+      const chipsWrap = document.getElementById('logger-quick-chips');
+      if (!chipsWrap) return;
+      chipsWrap.innerHTML = '';
+      state.loggers.forEach(lg => {
+        const isAssigned = lg.active && lg.sail.trim().length > 0;
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = `lg-jump-chip${isAssigned ? ' assigned' : ''}`;
+        chip.textContent = lg.shortLabel;
+        chip.title = isAssigned ? `${lg.shortLabel}: ${lg.sail} ${lg.skipper}` : `${lg.shortLabel}: 未割当`;
+        chip.addEventListener('click', () => {
+          const targetCard = document.getElementById(`lg-card-${lg.loggerId}`);
+          if (targetCard) {
+            targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            targetCard.classList.add('flash-focus');
+            setTimeout(() => targetCard.classList.remove('flash-focus'), 1100);
+          }
+        });
+        chipsWrap.appendChild(chip);
+      });
+    }
+
+    function renderLoggersTab() {
+      updateLoggerSummaryBadges();
+      renderLoggerQuickChips();
+
+      // 1. ロガー割当カードの描画
+      const container = document.getElementById('logger-cards-container');
+      if (container) {
+        container.innerHTML = '';
+        // どの選手がどのロガーに割当中かの逆引きマップ
+        const assignedMap = new Map();
+        state.loggers.forEach(l => {
+          if (l.active && l.sailorId && l.sailorId !== '__custom__') {
+            assignedMap.set(l.sailorId, l.shortLabel);
+          }
+        });
+
+        state.loggers.forEach(lg => {
+          const isAssigned = lg.active && (lg.sailorId || lg.sail.trim());
+          const card = document.createElement('div');
+          card.id = `lg-card-${lg.loggerId}`;
+          card.className = `logger-card${isAssigned ? '' : ' unassigned'}`;
+
+          const head = document.createElement('div');
+          head.className = 'logger-card-head';
+
+          const pill = document.createElement('span');
+          pill.className = 'logger-id-pill';
+          const dot = document.createElement('span');
+          dot.className = 'boat-dot';
+          dot.style.background = isAssigned ? lg.color : 'var(--text-sub)';
+          const pillTxt = document.createElement('span');
+          pillTxt.textContent = lg.shortLabel;
+          pill.appendChild(dot);
+          pill.appendChild(pillTxt);
+
+          const sel = document.createElement('select');
+          sel.className = 'logger-select';
+          sel.setAttribute('aria-label', `${lg.shortLabel} 選手割当`);
+
+          const optEmpty = document.createElement('option');
+          optEmpty.value = '';
+          optEmpty.textContent = '— 未割当（待機） —';
+          sel.appendChild(optEmpty);
+
+          state.sailors.forEach(s => {
+            const opt = document.createElement('option');
+            opt.value = s.sailorId;
+            const holder = assignedMap.get(s.sailorId);
+            const suffix = (holder && holder !== lg.shortLabel) ? ` [${holder}→載替]` : '';
+            opt.textContent = `${s.sail} / ${s.skipper}${suffix}`;
+            sel.appendChild(opt);
+          });
+
+          const optCustom = document.createElement('option');
+          optCustom.value = '__custom__';
+          optCustom.textContent = '✏️ 直接入力（ゲスト艇）';
+          sel.appendChild(optCustom);
+
+          sel.value = isAssigned ? (lg.sailorId || '__custom__') : '';
+          sel.addEventListener('change', (e) => assignSailorToLogger(lg.loggerId, e.target.value));
+
+          head.appendChild(pill);
+          head.appendChild(sel);
+          card.appendChild(head);
+
+          // 割当中のロガーはセールNo・選手名・バウ距離・色を直接編集可能
+          if (isAssigned) {
+            const grid = document.createElement('div');
+            grid.className = 'logger-edit-grid';
+
+            const fSail = document.createElement('div');
+            fSail.className = 'lg-field';
+            const lSail = document.createElement('span');
+            lSail.className = 'lg-label';
+            lSail.textContent = 'セールナンバー';
+            const iSail = document.createElement('input');
+            iSail.type = 'text';
+            iSail.className = 'lg-input';
+            iSail.maxLength = 16;
+            iSail.value = lg.sail;
+            iSail.placeholder = 'JPN 0000';
+            fSail.appendChild(lSail);
+            fSail.appendChild(iSail);
+
+            const fSkip = document.createElement('div');
+            fSkip.className = 'lg-field';
+            const lSkip = document.createElement('span');
+            lSkip.className = 'lg-label';
+            lSkip.textContent = '選手名';
+            const iSkip = document.createElement('input');
+            iSkip.type = 'text';
+            iSkip.className = 'lg-input';
+            iSkip.maxLength = 18;
+            iSkip.value = lg.skipper;
+            iSkip.placeholder = '選手名';
+            fSkip.appendChild(lSkip);
+            fSkip.appendChild(iSkip);
+
+            grid.appendChild(fSail);
+            grid.appendChild(fSkip);
+            card.appendChild(grid);
+
+            const bRow = document.createElement('div');
+            bRow.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;';
+
+            const bowWrap = document.createElement('div');
+            bowWrap.style.cssText = 'display:flex; align-items:center; gap:5px;';
+            const bowLbl = document.createElement('span');
+            bowLbl.className = 'lg-label';
+            bowLbl.textContent = '個別バウ距離:';
+            const iBow = document.createElement('input');
+            iBow.type = 'number';
+            iBow.inputMode = 'decimal';
+            iBow.step = '0.1';
+            iBow.min = '0';
+            iBow.max = '10';
+            iBow.className = 'lg-bow-input';
+            iBow.value = Number(lg.bowOffsetM).toFixed(1);
+            const bowUnit = document.createElement('span');
+            bowUnit.className = 'lg-label';
+            bowUnit.textContent = 'm';
+            bowWrap.appendChild(bowLbl);
+            bowWrap.appendChild(iBow);
+            bowWrap.appendChild(bowUnit);
+
+            const rightWrap = document.createElement('div');
+            rightWrap.style.cssText = 'display:flex; align-items:center; gap:5px;';
+            const iColor = document.createElement('input');
+            iColor.type = 'color';
+            iColor.className = 'lg-color-input';
+            iColor.value = lg.color || '#38bdf8';
+            iColor.title = '艇カラー変更';
+            rightWrap.appendChild(iColor);
+
+            // ゲスト直接入力時はワンタップで名簿へ昇格保存できるボタンを表示
+            if (lg.sailorId === '__custom__') {
+              const saveToRosterBtn = document.createElement('button');
+              saveToRosterBtn.type = 'button';
+              saveToRosterBtn.className = 'mini-action-btn accent';
+              saveToRosterBtn.textContent = '＋名簿登録';
+              saveToRosterBtn.addEventListener('click', () => {
+                if (!lg.sail.trim()) {
+                  showToast('セールナンバーを入力してください');
+                  return;
+                }
+                const newId = `S${Date.now().toString(36).slice(-4)}`;
+                state.sailors.push({
+                  sailorId: newId,
+                  sail: lg.sail.trim(),
+                  skipper: lg.skipper.trim() || 'Sailor',
+                  bowOffsetM: lg.bowOffsetM,
+                  color: lg.color
+                });
+                lg.sailorId = newId;
+                saveLoggerRegistry();
+                renderLoggersTab();
+                showToast(`${lg.sail} (${lg.skipper}) を選手名簿に保存しました`);
+              });
+              rightWrap.appendChild(saveToRosterBtn);
+            }
+
+            bRow.appendChild(bowWrap);
+            bRow.appendChild(rightWrap);
+            card.appendChild(bRow);
+
+            // インライン入力イベント（フォーカスを維持したまま名簿＆マップへリアルタイム同期）
+            const syncLinkedSailor = () => {
+              if (lg.sailorId && lg.sailorId !== '__custom__') {
+                const s = state.sailors.find(x => x.sailorId === lg.sailorId);
+                if (s) {
+                  s.sail = lg.sail;
+                  s.skipper = lg.skipper;
+                  s.bowOffsetM = lg.bowOffsetM;
+                  s.color = lg.color;
+                  const optToUpdate = sel.querySelector(`option[value="${s.sailorId}"]`);
+                  if (optToUpdate) optToUpdate.textContent = `${s.sail} / ${s.skipper}`;
+                }
+              }
+              dot.style.background = lg.color;
+              saveLoggerRegistry();
+              applyLoggerMetadataToActiveBoats();
+            };
+
+            iSail.addEventListener('input', (e) => {
+              lg.sail = e.target.value;
+              syncLinkedSailor();
+            });
+            iSkip.addEventListener('input', (e) => {
+              lg.skipper = e.target.value;
+              syncLinkedSailor();
+            });
+            iBow.addEventListener('input', (e) => {
+              const v = parseFloat(e.target.value);
+              if (Number.isFinite(v) && v >= 0 && v <= 10) {
+                lg.bowOffsetM = Math.round(v * 10) / 10;
+                syncLinkedSailor();
+              }
+            });
+            iColor.addEventListener('input', (e) => {
+              lg.color = e.target.value;
+              syncLinkedSailor();
+            });
+          }
+
+          container.appendChild(card);
+        });
+      }
+
+      // 2. 選手名簿リストの描画
+      const rosterList = document.getElementById('sailor-roster-list');
+      if (rosterList) {
+        rosterList.innerHTML = '';
+        state.sailors.forEach(s => {
+          const assignedLg = state.loggers.find(l => l.active && l.sailorId === s.sailorId);
+          const row = document.createElement('div');
+          row.className = 'sailor-row';
+
+          const top = document.createElement('div');
+          top.className = 'sailor-row-top';
+
+          const leftInfo = document.createElement('div');
+          leftInfo.style.cssText = 'display:flex; align-items:center; gap:6px; min-width:0;';
+          const cPick = document.createElement('input');
+          cPick.type = 'color';
+          cPick.className = 'lg-color-input';
+          cPick.style.cssText = 'width:26px; height:26px;';
+          cPick.value = s.color || '#38bdf8';
+          const titleSpan = document.createElement('span');
+          titleSpan.style.cssText = 'font-size:12px; font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;';
+          titleSpan.textContent = `${s.sail} / ${s.skipper}`;
+          leftInfo.appendChild(cPick);
+          leftInfo.appendChild(titleSpan);
+
+          const actions = document.createElement('div');
+          actions.style.cssText = 'display:flex; align-items:center; gap:5px; flex-shrink:0;';
+
+          if (assignedLg) {
+            const tag = document.createElement('span');
+            tag.className = 'cfg-badge';
+            tag.textContent = `${assignedLg.shortLabel} 割当中`;
+            actions.appendChild(tag);
+          } else {
+            const quickAssignBtn = document.createElement('button');
+            quickAssignBtn.type = 'button';
+            quickAssignBtn.className = 'mini-action-btn accent';
+            quickAssignBtn.textContent = '空きへ割当';
+            quickAssignBtn.addEventListener('click', () => {
+              const freeLg = state.loggers.find(l => !l.active || !l.sail.trim());
+              if (!freeLg) {
+                showToast('空きロガーがありません（「＋機器追加」または既存ロガーで載せ替えてください）');
+                return;
+              }
+              assignSailorToLogger(freeLg.loggerId, s.sailorId);
+            });
+            actions.appendChild(quickAssignBtn);
+          }
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'mini-action-btn danger';
+          delBtn.textContent = '削除';
+          delBtn.addEventListener('click', () => {
+            state.sailors = state.sailors.filter(x => x.sailorId !== s.sailorId);
+            let unassignedAny = false;
+            state.loggers.forEach(l => {
+              if (l.sailorId === s.sailorId) {
+                l.active = false;
+                l.sailorId = '';
+                l.sail = '';
+                l.skipper = '';
+                unassignedAny = true;
+              }
+            });
+            saveLoggerRegistry();
+            if (unassignedAny) {
+              generateSimulationData({ penaltyDemo: state.simPenaltyMode, keepTime: true });
+            }
+            renderLoggersTab();
+            updateHeaderAndSummary();
+            updateTelemetryCards();
+            renderMap();
+            showToast(`${s.sail} (${s.skipper}) を名簿から削除しました`);
+          });
+          actions.appendChild(delBtn);
+
+          top.appendChild(leftInfo);
+          top.appendChild(actions);
+          row.appendChild(top);
+
+          // 名簿内のインライン編集（セールNo・選手名・標準バウ距離）
+          const editRow = document.createElement('div');
+          editRow.style.cssText = 'display:grid; grid-template-columns: 1.15fr 1fr auto; gap:5px; align-items:center;';
+          const rSail = document.createElement('input');
+          rSail.type = 'text';
+          rSail.className = 'lg-input';
+          rSail.value = s.sail;
+          rSail.maxLength = 16;
+          const rName = document.createElement('input');
+          rName.type = 'text';
+          rName.className = 'lg-input';
+          rName.value = s.skipper;
+          rName.maxLength = 18;
+          const rBowWrap = document.createElement('div');
+          rBowWrap.style.cssText = 'display:flex; align-items:center; gap:3px;';
+          const rBow = document.createElement('input');
+          rBow.type = 'number';
+          rBow.inputMode = 'decimal';
+          rBow.step = '0.1';
+          rBow.min = '0';
+          rBow.max = '10';
+          rBow.className = 'lg-bow-input';
+          rBow.style.width = '54px';
+          rBow.value = Number(s.bowOffsetM).toFixed(1);
+          const rBowM = document.createElement('span');
+          rBowM.className = 'lg-label';
+          rBowM.textContent = 'm';
+          rBowWrap.appendChild(rBow);
+          rBowWrap.appendChild(rBowM);
+
+          editRow.appendChild(rSail);
+          editRow.appendChild(rName);
+          editRow.appendChild(rBowWrap);
+          row.appendChild(editRow);
+
+          const syncRosterEdit = () => {
+            titleSpan.textContent = `${s.sail} / ${s.skipper}`;
+            state.loggers.forEach(l => {
+              if (l.sailorId === s.sailorId) {
+                l.sail = s.sail;
+                l.skipper = s.skipper;
+                l.bowOffsetM = s.bowOffsetM;
+                l.color = s.color;
+              }
+            });
+            saveLoggerRegistry();
+            applyLoggerMetadataToActiveBoats();
+          };
+
+          rSail.addEventListener('input', (e) => { s.sail = e.target.value; syncRosterEdit(); });
+          rName.addEventListener('input', (e) => { s.skipper = e.target.value; syncRosterEdit(); });
+          rBow.addEventListener('input', (e) => {
+            const v = parseFloat(e.target.value);
+            if (Number.isFinite(v) && v >= 0 && v <= 10) {
+              s.bowOffsetM = Math.round(v * 10) / 10;
+              syncRosterEdit();
+            }
+          });
+          cPick.addEventListener('input', (e) => { s.color = e.target.value; syncRosterEdit(); });
+
+          rosterList.appendChild(row);
+        });
+      }
+    }
+
+    function addNewSailorFromForm() {
+      const sailInp = document.getElementById('new-sailor-sail');
+      const nameInp = document.getElementById('new-sailor-name');
+      const bowInp = document.getElementById('new-sailor-bow');
+      const colInp = document.getElementById('new-sailor-color');
+      const sail = (sailInp ? sailInp.value : '').trim();
+      const skipper = (nameInp ? nameInp.value : '').trim();
+      if (!sail) {
+        showToast('セールナンバーを入力してください（例: JPN 3810）');
+        if (sailInp) sailInp.focus();
+        return;
+      }
+      const bowVal = parseFloat(bowInp ? bowInp.value : '1.0');
+      const bowM = (Number.isFinite(bowVal) && bowVal >= 0 && bowVal <= 10) ? Math.round(bowVal * 10) / 10 : 1.0;
+      const color = (colInp && colInp.value) ? colInp.value : '#38bdf8';
+
+      const newSailor = {
+        sailorId: `S${Date.now().toString(36).slice(-5)}`,
+        sail,
+        skipper: skipper || 'Sailor',
+        bowOffsetM: bowM,
+        color
+      };
+      state.sailors.push(newSailor);
+      if (sailInp) sailInp.value = '';
+      if (nameInp) nameInp.value = '';
+      saveLoggerRegistry();
+      renderLoggersTab();
+      showToast(`${newSailor.sail} (${newSailor.skipper}) を選手名簿に追加しました`);
+    }
+
+    function addNewLoggerUnit() {
+      const nextNum = state.loggers.length + 1;
+      const numStr = String(nextNum).padStart(2, '0');
+      state.loggers.push({
+        loggerId: `LOG-${numStr}`,
+        shortLabel: `L${numStr}`,
+        slotIdx: nextNum - 1,
+        active: false,
+        sailorId: '',
+        sail: '',
+        skipper: '',
+        bowOffsetM: state.bowOffsetM,
+        color: '#38bdf8'
+      });
+      saveLoggerRegistry();
+      renderLoggersTab();
+      showToast(`ロガー機器 L${numStr} を追加しました`);
+    }
+
+    function copyRegistryJson() {
+      const payload = JSON.stringify({ sailors: state.sailors, loggers: state.loggers }, null, 2);
+      const ta = document.createElement('textarea');
+      ta.value = payload;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('ロガー割当・選手名簿のJSONをコピーしました');
+      } catch (e) {
+        showToast('コピーに失敗しました');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function applyImportedRegistryJson() {
+      const ta = document.getElementById('import-registry-textarea');
+      if (!ta || !ta.value.trim()) {
+        showToast('JSONデータを貼り付けてください');
+        return;
+      }
+      try {
+        const parsed = JSON.parse(ta.value.trim());
+        if (!Array.isArray(parsed.sailors) || !Array.isArray(parsed.loggers) || !parsed.loggers.length) {
+          showToast('JSON形式が正しくありません（sailors / loggers が必要です）');
+          return;
+        }
+        state.sailors = parsed.sailors;
+        state.loggers = parsed.loggers;
+        saveLoggerRegistry();
+        generateSimulationData({ penaltyDemo: state.simPenaltyMode, keepTime: true });
+        renderLoggersTab();
+        updateHeaderAndSummary();
+        updateTelemetryCards();
+        renderMap();
+        renderShiftGraph();
+        ta.value = '';
+        document.getElementById('import-registry-box').style.display = 'none';
+        showToast('ロガー割当・選手名簿を読み込みました');
+      } catch (e) {
+        showToast('JSONの解析に失敗しました。貼り付け内容を確認してください');
+      }
+    }
+
     /* ============================================================
        3. 風向モデル & リアル10艇模擬レースデモ生成
        ============================================================ */
@@ -2142,9 +3248,12 @@
      */
     function generateSimulationData(options = {}) {
       const enablePenaltyClear = Boolean(options.penaltyDemo);
+      const keepTime = Boolean(options.keepTime);
       state.simPenaltyMode = enablePenaltyClear;
       const prevVisible = new Set(state.visibleBoatIds);
+      const prevKnownIds = new Set(state.boats.map(b => b.id));
       const hadBoatsBefore = state.boats.length > 0;
+      const wasShowingAll = !hadBoatsBefore || prevVisible.size === prevKnownIds.size;
 
       const dt = 0.5;
       const startT = -60;
@@ -2156,101 +3265,30 @@
       const fp = state.marks.FP;
       const fb = state.marks.FB;
 
-      // 10艇の個性設定（画像に登場する実艇名・配色）
-      const roster = [
-        {
-          id: 'JPN3550', sail: 'JPN 3550', skipper: 'Rui', color: '#22d3ee',
-          startX: -12, startY: -6.1, accelStartT: -10.8, baseUpKt: 4.58, baseReachKt: 5.38, baseDownKt: 4.66,
-          leg1Tacks: [{ y: 65 }, { y: 175 }], // 最大4タック（レイライン込み）
-          leg2Lane: -15, gate: '4S',
-          leg3Plan: [ // 2ジャイブ（45°ライン風上側）
-            { x: -46, y: 150 }, { x: -34, y: 89 }
-          ],
-          leg4Tacks: [{ y: 120 }, { y: 230 }],
-          finishOffsetX: -7, scatterZone: { x: -64, y: 422 }
-        },
-        {
-          id: 'JPN4102', sail: 'JPN 4102', skipper: 'Sota', color: '#34d399',
-          startX: 16, startY: -8.2, accelStartT: -8.0, baseUpKt: 4.52, baseReachKt: 5.26, baseDownKt: 4.58,
-          leg1Tacks: [{ y: 48 }, { y: 138 }],
-          leg2Lane: -6, gate: '4P',
-          leg3Plan: [], // 直線アプローチ（4艇のうち1艇）
-          leg4Tacks: [{ y: 105 }, { y: 215 }],
-          finishOffsetX: 4, scatterZone: { x: 64, y: 422 }
-        },
-        {
-          id: 'JPN2981', sail: 'JPN 2981', skipper: 'Yuto', color: '#38bdf8',
-          startX: -2, startY: -7.9, accelStartT: -7.8, baseUpKt: 4.50, baseReachKt: 5.28, baseDownKt: 4.60,
-          leg1Tacks: [{ y: 55 }, { y: 150 }, { y: 225 }],
-          leg2Lane: -11, gate: '4S',
-          leg3Plan: [{ x: -32, y: 146 }], // 1ジャイブ（45°ライン風上側）
-          leg4Tacks: [{ y: 135 }, { y: 245 }],
-          finishOffsetX: -2, scatterZone: { x: -82, y: 408 }
-        },
-        {
-          id: 'JPN3446', sail: 'JPN 3446', skipper: 'Haru', color: '#facc15',
-          startX: -24, startY: -8.6, accelStartT: -7.6, baseUpKt: 4.46, baseReachKt: 5.18, baseDownKt: 4.52,
-          leg1Tacks: [{ y: 78 }, { y: 185 }],
-          leg2Lane: -2, gate: '4P',
-          leg3Plan: [{ x: -50, y: 154 }, { x: -38, y: 94 }], // 2ジャイブ
-          leg4Tacks: [{ y: 112 }, { y: 210 }],
-          finishOffsetX: 8, scatterZone: { x: 80, y: 408 }
-        },
-        {
-          id: 'SGP150', sail: 'SGP 150', skipper: 'Ethan', color: '#f472b6',
-          startX: 28, startY: -8.8, accelStartT: -7.4, baseUpKt: 4.44, baseReachKt: 5.20, baseDownKt: 4.50,
-          leg1Tacks: [{ y: 42 }, { y: 128 }],
-          leg2Lane: 4, gate: '4S',
-          leg3Plan: [{ x: -38, y: 148 }], // 1ジャイブ
-          leg4Tacks: [{ y: 145 }, { y: 255 }],
-          finishOffsetX: -10, scatterZone: { x: -56, y: 432 }
-        },
-        {
-          id: 'AUS772', sail: 'AUS 772', skipper: 'Mia', color: '#a78bfa',
-          startX: 8, startY: -9.1, accelStartT: -7.3, baseUpKt: 4.41, baseReachKt: 5.15, baseDownKt: 4.56,
-          leg1Tacks: [{ y: 60 }, { y: 162 }],
-          leg2Lane: 9, gate: '4S',
-          leg3Plan: [], // 直線アプローチ（4艇のうち2艇目）
-          leg4Tacks: [{ y: 100 }, { y: 205 }],
-          finishOffsetX: -4, scatterZone: { x: -74, y: 416 }
-        },
-        {
-          id: 'NZL319', sail: 'NZL 319', skipper: 'Koa', color: '#2dd4bf',
-          startX: -32, startY: -9.3, accelStartT: -7.1, baseUpKt: 4.38, baseReachKt: 5.14, baseDownKt: 4.46,
-          leg1Tacks: [{ y: 88 }, { y: 192 }],
-          leg2Lane: 13, gate: '4P',
-          leg3Plan: [{ x: -42, y: 144 }, { x: -24, y: 92 }], // 2ジャイブ
-          leg4Tacks: [{ y: 125 }, { y: 235 }],
-          finishOffsetX: 2, scatterZone: { x: 56, y: 434 }
-        },
-        {
-          id: 'KOR512', sail: 'KOR 512', skipper: 'Min', color: '#fb7185',
-          startX: 36, startY: -9.5, accelStartT: -7.0, baseUpKt: 4.35, baseReachKt: 5.10, baseDownKt: 4.54,
-          leg1Tacks: [{ y: 36 }, { y: 118 }, { y: 200 }],
-          leg2Lane: -18, gate: '4P',
-          leg3Plan: [], // 直線アプローチ（4艇のうち3艇目）
-          leg4Tacks: [{ y: 140 }, { y: 250 }],
-          finishOffsetX: 10, scatterZone: { x: 76, y: 418 }
-        },
-        {
-          id: 'THA93', sail: 'THA 93', skipper: 'Niran', color: '#fb923c',
-          startX: -20, startY: -9.8, accelStartT: -6.8, baseUpKt: 4.33, baseReachKt: 5.06, baseDownKt: 4.43,
-          leg1Tacks: [{ y: 70 }, { y: 168 }],
-          leg2Lane: 7, gate: '4S',
-          leg3Plan: [{ x: -28, y: 138 }], // 1ジャイブ
-          leg4Tacks: [{ y: 118 }, { y: 222 }],
-          finishOffsetX: -8, scatterZone: { x: -62, y: 414 }
-        },
-        {
-          id: 'HKG804', sail: 'HKG 804', skipper: 'Leo', color: '#f59e0b',
-          startX: 22, startY: -10.1, accelStartT: -6.6, baseUpKt: 4.30, baseReachKt: 5.04, baseDownKt: 4.52,
-          leg1Tacks: [{ y: 52 }, { y: 145 }],
-          leg2Lane: 16, gate: '4S',
-          leg3Plan: [], // 直線アプローチ（4艇のうち4艇目）
-          leg4Tacks: [{ y: 130 }, { y: 238 }],
-          finishOffsetX: 5, scatterZone: { x: 62, y: 412 }
-        }
-      ];
+      // 出艇割当済みのロガーリストから走行艇構成を生成
+      if (!state.loggers.length) {
+        initLoggerRegistry();
+      }
+      const activeLoggers = state.loggers.filter(lg => lg.active && lg.sail && lg.sail.trim().length > 0);
+      const roster = activeLoggers.map((lg, idx) => {
+        const rawSlot = Number.isFinite(lg.slotIdx) ? lg.slotIdx : idx;
+        const prof = SLOT_PROFILES[rawSlot % SLOT_PROFILES.length];
+        const extra = Math.floor(rawSlot / SLOT_PROFILES.length);
+        return {
+          ...prof,
+          id: lg.loggerId,
+          loggerId: lg.loggerId,
+          loggerShort: lg.shortLabel,
+          slotIdx: rawSlot,
+          sail: lg.sail.trim(),
+          skipper: (lg.skipper || '').trim(),
+          color: lg.color || '#38bdf8',
+          bowOffsetM: Number.isFinite(lg.bowOffsetM) ? lg.bowOffsetM : state.bowOffsetM,
+          startX: prof.startX + extra * 3.5,
+          startY: prof.startY - extra * 1.2,
+          baseUpKt: Math.max(3.8, prof.baseUpKt - extra * 0.03)
+        };
+      });
 
       // シミュレーション用の動的ステート
       const runners = roster.map((r, idx) => ({
@@ -2270,7 +3308,7 @@
         m1Rank: null,
         finishTime: null,
         startCrossT: null,
-        enableRecallReturn: enablePenaltyClear && r.id === 'JPN3550',
+        enableRecallReturn: enablePenaltyClear && r.slotIdx === 0,
         recallPhase: 0,
         recallWpts: [],
         recallWpIdx: 0,
@@ -2698,7 +3736,7 @@
         }
 
         // 全艇フィニッシュ＋3秒後に終了
-        if (!allFinished && runners.every(r => r.finishTime !== null)) {
+        if (!allFinished && runners.length > 0 && runners.every(r => r.finishTime !== null)) {
           allFinished = true;
         }
         if (allFinished && roundT >= lastFinishT + 3) {
@@ -2706,7 +3744,7 @@
         }
       }
 
-      // 自動終了時刻（10位フィニッシュ＋3秒）
+      // 自動終了時刻（最終艇フィニッシュ＋3秒）
       state.simStartTime = startT;
       state.simEndTime = allFinished ? Math.ceil(lastFinishT + 3) : maxSimT;
 
@@ -2724,22 +3762,27 @@
       const avgTop3 = top3.length ? top3.reduce((a, b) => a + b, 0) / top3.length : 4.45;
       state.autoTargetSog = Math.round(avgTop3 * 0.95 * 100) / 100;
 
-      // Boat配列を格納
+      // Boat配列を格納（ロガー番号・個別バウ距離を保持）
       state.boats = runners.map(rn => ({
         id: rn.meta.id,
+        loggerId: rn.meta.loggerId,
+        loggerShort: rn.meta.loggerShort,
         sail: rn.meta.sail,
         skipper: rn.meta.skipper,
         color: rn.meta.color,
+        bowOffsetM: rn.meta.bowOffsetM,
         m1Rank: rn.m1Rank,
         finishTime: rn.finishTime,
         path: rn.path.filter(p => p.t <= state.simEndTime)
       }));
 
-      // 初期表示時は全艇チェックON（既にユーザーが絞り込み済みの場合は選択状態を維持）
-      if (!hadBoatsBefore || prevVisible.size === 0 || prevVisible.size === state.boats.length) {
+      // 表示チェック状態の同期（新規に割り当てた予備ロガー艇も自動表示）
+      if (wasShowingAll) {
         state.visibleBoatIds = new Set(state.boats.map(b => b.id));
       } else {
-        state.visibleBoatIds = new Set(state.boats.filter(b => prevVisible.has(b.id)).map(b => b.id));
+        state.visibleBoatIds = new Set(
+          state.boats.filter(b => prevVisible.has(b.id) || !prevKnownIds.has(b.id)).map(b => b.id)
+        );
       }
       state.shiftTimeline = shiftTimeline.filter(s => s.t <= state.simEndTime);
 
@@ -2748,8 +3791,10 @@
       if (slider) {
         slider.min = state.simStartTime;
         slider.max = getActiveEndTime();
-        if (state.currentTime > getActiveEndTime()) {
+        if (!keepTime && state.currentTime > getActiveEndTime()) {
           state.currentTime = -15;
+        } else if (keepTime) {
+          state.currentTime = Math.max(state.simStartTime, Math.min(getActiveEndTime(), state.currentTime));
         }
         slider.value = state.currentTime;
       }
@@ -2787,6 +3832,7 @@
      */
     function getBoatStartState(boat, tNow) {
       const rule = state.recallRule;
+      const bowM = getBoatBowOffset(boat);
       const path = boat.path;
       if (!path || !path.length) {
         return {
@@ -2805,7 +3851,7 @@
       const getAlong = (x, y) => (x - pMk.x) * txU + (y - pMk.y) * tyU;
 
       const ptNow = getBoatPointAt(boat, tNow);
-      const bowDistNow = ptNow ? getStartLineDistance(ptNow.x, ptNow.y, ptNow.hdg, state.bowOffsetM) : 10;
+      const bowDistNow = ptNow ? getStartLineDistance(ptNow.x, ptNow.y, ptNow.hdg, bowM) : 10;
 
       // スタート前1分以内（-60s <= t <= min(0, tNow)）にコース側へ出たかを検査（I旗・Z旗・U旗用）
       let brokeLastMin = false;
@@ -2813,7 +3859,7 @@
         const pt = path[i];
         if (pt.t < -60) continue;
         if (pt.t > Math.min(0, tNow)) break;
-        const dB = getStartLineDistance(pt.x, pt.y, pt.hdg, state.bowOffsetM);
+        const dB = getStartLineDistance(pt.x, pt.y, pt.hdg, bowM);
         const al = getAlong(pt.x, pt.y);
         if (dB < 0 && al >= -2 && al <= lineLen + 2) {
           brokeLastMin = true;
@@ -2831,8 +3877,8 @@
           const p0 = path[i - 1], p1 = path[i];
           if (p0.t > tNow) break;
           if (p1.t < -60) continue;
-          const d0 = getStartLineDistance(p0.x, p0.y, p0.hdg, state.bowOffsetM);
-          const d1 = getStartLineDistance(p1.x, p1.y, p1.hdg, state.bowOffsetM);
+          const d0 = getStartLineDistance(p0.x, p0.y, p0.hdg, bowM);
+          const d1 = getStartLineDistance(p1.x, p1.y, p1.hdg, bowM);
           if (d0 >= 0 && d1 < 0) {
             const frac = d0 / Math.max(0.0001, d0 - d1);
             const ct = p0.t + (p1.t - p0.t) * frac;
@@ -2854,7 +3900,7 @@
 
       // 2. スタート信号時点 (T = 0) のOCS判定
       const pt0 = getBoatPointAt(boat, 0);
-      const bowDist0 = pt0 ? getStartLineDistance(pt0.x, pt0.y, pt0.hdg, state.bowOffsetM) : 10;
+      const bowDist0 = pt0 ? getStartLineDistance(pt0.x, pt0.y, pt0.hdg, bowM) : 10;
       const wasOcsAtT0 = bowDist0 < 0;
       const zPenalty = rule === 'Z' && (brokeLastMin || wasOcsAtT0);
       const ufdDisq = rule === 'U' && (brokeLastMin || wasOcsAtT0);
@@ -2866,8 +3912,8 @@
           const p0 = path[i - 1], p1 = path[i];
           if (p1.t < 0) continue;
           if (p0.t > Math.min(tNow, 60)) break;
-          const d0 = getStartLineDistance(p0.x, p0.y, p0.hdg, state.bowOffsetM);
-          const d1 = getStartLineDistance(p1.x, p1.y, p1.hdg, state.bowOffsetM);
+          const d0 = getStartLineDistance(p0.x, p0.y, p0.hdg, bowM);
+          const d1 = getStartLineDistance(p1.x, p1.y, p1.hdg, bowM);
           if (d0 >= 0 && d1 < 0) {
             const frac = d0 / Math.max(0.0001, d0 - d1);
             const ct = p0.t + (p1.t - p0.t) * frac;
@@ -2896,16 +3942,16 @@
         const p0 = path[i - 1], p1 = path[i];
         if (p0.t > 0) break;
         if (p1.t < -60) continue;
-        const d0 = getStartLineDistance(p0.x, p0.y, p0.hdg, state.bowOffsetM);
-        const d1 = getStartLineDistance(p1.x, p1.y, p1.hdg, state.bowOffsetM);
+        const d0 = getStartLineDistance(p0.x, p0.y, p0.hdg, bowM);
+        const d1 = getStartLineDistance(p1.x, p1.y, p1.hdg, bowM);
         if (d0 >= 0 && d1 < 0) {
           const frac = d0 / Math.max(0.0001, d0 - d1);
           initialOcsCrossT = p0.t + (p1.t - p0.t) * frac;
         }
       }
 
-      const hullLenM = Math.max(2.35, state.bowOffsetM + 1.15);
-      const sternOffsetM = hullLenM - state.bowOffsetM;
+      const hullLenM = Math.max(2.35, bowM + 1.15);
+      const sternOffsetM = hullLenM - bowM;
       let penaltyClearedT = null;
       let restartCrossT = null;
 
@@ -2949,7 +3995,7 @@
           if (p1.t > Math.min(tNow, 120)) break;
 
           if (penaltyClearedT === null) {
-            const dBow = getStartLineDistance(p1.x, p1.y, p1.hdg, state.bowOffsetM);
+            const dBow = getStartLineDistance(p1.x, p1.y, p1.hdg, bowM);
             const dStern = getStartLineDistance(p1.x, p1.y, p1.hdg, -sternOffsetM);
             const al = getAlong(p1.x, p1.y);
             if ((al < -0.5 || al > lineLen + 0.5) && dBow < 3.5) {
@@ -2960,8 +4006,8 @@
             }
           } else if (restartCrossT === null) {
             const p0 = path[i - 1];
-            const d0 = getStartLineDistance(p0.x, p0.y, p0.hdg, state.bowOffsetM);
-            const d1 = getStartLineDistance(p1.x, p1.y, p1.hdg, state.bowOffsetM);
+            const d0 = getStartLineDistance(p0.x, p0.y, p0.hdg, bowM);
+            const d1 = getStartLineDistance(p1.x, p1.y, p1.hdg, bowM);
             const al = getAlong(p1.x, p1.y);
             if (al >= -1 && al <= lineLen + 1 && d0 >= 0 && d1 < 0) {
               const frac = d0 / Math.max(0.0001, d0 - d1);
@@ -2978,15 +4024,15 @@
           if (p1.t > Math.min(tNow, 110)) break;
 
           if (penaltyClearedT === null) {
-            const dBow = getStartLineDistance(p1.x, p1.y, p1.hdg, state.bowOffsetM);
+            const dBow = getStartLineDistance(p1.x, p1.y, p1.hdg, bowM);
             const dStern = getStartLineDistance(p1.x, p1.y, p1.hdg, -sternOffsetM);
             if (dBow >= 0.15 && dStern >= 0.15) {
               penaltyClearedT = p1.t;
             }
           } else if (restartCrossT === null) {
             const p0 = path[i - 1];
-            const d0 = getStartLineDistance(p0.x, p0.y, p0.hdg, state.bowOffsetM);
-            const d1 = getStartLineDistance(p1.x, p1.y, p1.hdg, state.bowOffsetM);
+            const d0 = getStartLineDistance(p0.x, p0.y, p0.hdg, bowM);
+            const d1 = getStartLineDistance(p1.x, p1.y, p1.hdg, bowM);
             if (d0 >= 0 && d1 < 0) {
               const frac = d0 / Math.max(0.0001, d0 - d1);
               const ct = p0.t + (p1.t - p0.t) * frac;
@@ -3105,7 +4151,7 @@
         if (!pt) return null;
         const startState = getBoatStartState(boat, tNow);
         const crossT = startState.crossT;
-        const startDist = getStartLineDistance(pt.x, pt.y, pt.hdg);
+        const startDist = getStartLineDistance(pt.x, pt.y, pt.hdg, getBoatBowOffset(boat));
         const ocs = startState.isOcsNow;
         const proj = pt.x * ux + pt.y * uy;
 
@@ -3498,16 +4544,16 @@
 
         seaCtx.save();
         seaCtx.globalAlpha = alphaBase;
-
-        // 艇ハル（低倍率時は視認アイコン、高倍率ズーム時は実寸ディンギー＆バウ距離完全一致）
+        // 艇ハル（低倍率時は視認アイコン、高倍率ズーム時は実寸ディンギー＆個別バウ距離完全一致）
+        const boatBowM = getBoatBowOffset(boat);
         const hullScale = isFocused ? 1.24 : 1.0;
         const iconFront = 10.5 * hullScale;
         const iconBack = 8.5 * hullScale;
         const iconHalfW = 4.8 * hullScale;
 
-        const hullLenM = Math.max(2.35, state.bowOffsetM + 1.15);
-        const realFront = state.bowOffsetM * ppm;
-        const realBack = (hullLenM - state.bowOffsetM) * ppm;
+        const hullLenM = Math.max(2.35, boatBowM + 1.15);
+        const realFront = boatBowM * ppm;
+        const realBack = (hullLenM - boatBowM) * ppm;
         const realHalfW = (hullLenM * 0.24) * ppm;
         const realTotal = realFront + realBack;
         const iconTotal = iconFront + iconBack;
@@ -3840,26 +4886,46 @@
 
       if (isLiveWithoutLogger()) {
         if (hintEl) hintEl.style.display = 'none';
+        const assignedLoggers = state.loggers.filter(l => l.active && l.sail.trim());
+        const regText = assignedLoggers.length
+          ? `出艇登録済ロガー: ${assignedLoggers.length}台（${assignedLoggers.slice(0, 2).map(l => `${l.shortLabel}:${l.sail}`).join(', ')}${assignedLoggers.length > 2 ? ' ほか' : ''}）`
+          : '出艇登録済ロガー: 0台（「ロガー登録」タブで設定可能）';
+
         if (!list.querySelector('.live-empty-box')) {
           list.innerHTML = `
             <div class="live-empty-box">
               <div class="live-status-dot" aria-hidden="true"></div>
               <div class="live-empty-title">GPSロガー未接続（受信待機中）</div>
               <div class="live-empty-desc">
-                LIVEモードでは艇を表示しません。<br>
-                ロガーデータを受信するとここに一覧表示されます。<br>
-                マーク設置・カウントダウン・スマホGPS測位はそのまま利用できます。
+                LIVEモードでは電波受信まで海面に艇を表示しません。<br>
+                <span id="live-reg-summary" style="color:var(--accent); font-weight:800;"></span>
               </div>
-              <button id="switch-to-demo-btn" class="gps-place-btn" type="button">レースデモを表示</button>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:center;">
+                <button id="open-logger-reg-btn" class="gps-place-btn avg" type="button">📡 ロガー登録・割当</button>
+                <button id="switch-to-demo-btn" class="gps-place-btn" type="button">レースデモを表示</button>
+              </div>
             </div>`;
+          list.querySelector('#open-logger-reg-btn').addEventListener('click', () => switchSideTab('loggers'));
           list.querySelector('#switch-to-demo-btn').addEventListener('click', () => setSessionMode('demo'));
         }
+        const regEl = list.querySelector('#live-reg-summary');
+        if (regEl) regEl.textContent = regText;
         updateAllBoatsToggleUI();
         return;
       }
 
       if (hintEl) hintEl.style.display = 'block';
-      if (!state.boats.length) return;
+      if (!state.boats.length) {
+        list.innerHTML = `
+          <div class="live-empty-box">
+            <div class="live-empty-title">出艇割当中のロガーがありません</div>
+            <div class="live-empty-desc">「ロガー登録」タブでロガー番号（L01〜）に選手を割り当ててください。</div>
+            <button id="open-logger-empty-btn" class="gps-place-btn avg" type="button">📡 ロガー登録を開く</button>
+          </div>`;
+        list.querySelector('#open-logger-empty-btn').addEventListener('click', () => switchSideTab('loggers'));
+        updateAllBoatsToggleUI();
+        return;
+      }
 
       const rankings = computeRankings(state.currentTime);
       const existingCards = new Map();
@@ -3886,6 +4952,7 @@
               <div class="boat-id-row">
                 <input class="boat-chk" type="checkbox" aria-label="${boat.sail} 表示切替" />
                 <span class="boat-rank"></span>
+                <span class="boat-logger-tag"></span>
                 <span class="boat-dot" style="background:${boat.color};"></span>
                 <span class="boat-sail">${boat.sail}</span>
                 <span class="boat-skipper">${boat.skipper}</span>
@@ -3916,7 +4983,7 @@
           });
         }
 
-        // カードの表示チェック・フォーカス・順位・OCS黄色点滅クラスを同期
+        // カードの表示チェック・フォーカス・順位・ロガー番号・選手名・OCS黄色点滅クラスを同期
         const isVis = state.visibleBoatIds.has(boat.id);
         card.classList.toggle('focused', state.focusedBoatId === boat.id);
         card.classList.toggle('hidden-boat', !isVis);
@@ -3927,39 +4994,45 @@
         const rankEl = card.querySelector('.boat-rank');
         if (rankEl) rankEl.textContent = `#${rank}`;
 
-        const sailEl = card.querySelector('.boat-sail');
-        if (sailEl) sailEl.classList.toggle('ocs-blink', ocs);
+        const lgTagEl = card.querySelector('.boat-logger-tag');
+        if (lgTagEl) lgTagEl.textContent = boat.loggerShort || '';
 
-        // バッジ判定（360°/720°/P旗/I旗/Z旗/U旗の引き返し・回転・履行完了に対応）
+        const dotEl = card.querySelector('.boat-dot');
+        if (dotEl) dotEl.style.background = boat.color;
+
+        const sailEl = card.querySelector('.boat-sail');
+        if (sailEl) {
+          if (sailEl.textContent !== boat.sail) sailEl.textContent = boat.sail;
+          sailEl.classList.toggle('ocs-blink', ocs);
+        }
+
+        const skipEl = card.querySelector('.boat-skipper');
+        if (skipEl && skipEl.textContent !== boat.skipper) skipEl.textContent = boat.skipper;
+
+        // ステータスバッジの更新（OCS / UFD / ペナルティ履行 / フィニッシュ / 加速計測 / ブランケット）
         const badge = card.querySelector('.boat-badge');
         badge.className = 'boat-badge';
         const isSpinRule = (state.recallRule === '360' || state.recallRule === '720');
         if (startState && startState.ufdDisq) {
-          badge.textContent = 'UFD (U旗)';
+          badge.textContent = 'UFD (U旗失格)';
           badge.classList.add('ocs');
-        } else if (boat.finishTime !== null && state.currentTime >= boat.finishTime) {
-          badge.textContent = (startState && startState.zPenalty) ? 'FIN (Z旗+20%)' : 'フィニッシュ';
-          badge.classList.add('fin');
         } else if (ocs) {
-          if (state.currentTime < 0) {
-            badge.textContent = (startState && startState.zPenalty) ? 'OCS (Z旗20%)' : 'OCS警告';
-          } else if (pt.leg === 0.5) {
-            badge.textContent = isSpinRule
-              ? `OCS (${state.recallRule}°中)`
-              : (state.recallRule === 'I' ? 'OCS (I旗エンドへ)' : 'OCS (引き返し)');
+          if (pt.leg === 0.5) {
+            badge.textContent = isSpinRule ? `${state.recallRule}°解消中` : '引き返し中';
           } else {
-            badge.textContent = (startState && startState.zPenalty) ? 'OCS (Z旗+20%)' : 'OCS';
+            badge.textContent = state.currentTime < 0 ? 'OCS警告' : `OCS (${state.recallRule})`;
           }
           badge.classList.add('ocs');
-        } else if (!isSpinRule && startState && startState.penaltyCleared && crossT === null) {
-          badge.textContent = `履行済 (${state.recallRule}旗)`;
-          badge.classList.add('clr');
+        } else if (boat.finishTime !== null && state.currentTime >= boat.finishTime && state.appMode !== 'start') {
+          badge.textContent = `FIN #${rank}`;
+          badge.classList.add('fin');
         } else if (state.appMode === 'start') {
-          if (startState && startState.penaltyCleared) {
-            badge.textContent = (startState.zPenalty)
-              ? '解消 (Z旗+20%)'
-              : (isSpinRule ? `解消 (${state.recallRule}°)` : `解消 (${state.recallRule}旗)`);
-            badge.classList.add('ok');
+          if (startState && startState.zPenalty) {
+            badge.textContent = 'Z旗 (+20%)';
+            badge.classList.add('blk');
+          } else if (startState && startState.penaltyCleared && !isSpinRule && crossT === null) {
+            badge.textContent = 'ペナルティ解消';
+            badge.classList.add('clr');
           } else {
             const acc = getStartAccelMetric(boat, state.currentTime);
             if (acc.status === 'reached') { badge.textContent = '加速完了'; badge.classList.add('ok'); }
@@ -4170,7 +5243,7 @@
       setTimeout(resizeCanvases, 30);
     }
 
-    function setBowOffset(val) {
+    function setBowOffset(val, applyToAllLoggers = false) {
       const clamped = Math.max(0, Math.min(10, Number.isFinite(val) ? val : 0));
       state.bowOffsetM = Math.round(clamped * 10) / 10;
       const inp = document.getElementById('bow-offset-input');
@@ -4180,7 +5253,14 @@
       document.querySelectorAll('#bow-preset-row .chip-btn').forEach(b => {
         b.classList.toggle('active', Math.abs(parseFloat(b.dataset.bow) - state.bowOffsetM) < 0.01);
       });
+      if (applyToAllLoggers && state.loggers.length) {
+        state.loggers.forEach(lg => { lg.bowOffsetM = state.bowOffsetM; });
+        state.boats.forEach(b => { b.bowOffsetM = state.bowOffsetM; });
+        saveLoggerRegistry();
+        renderLoggersTab();
+      }
       updateTelemetryCards();
+      renderMap();
     }
 
     function setStartTimerConfig(baseMin, freeSec) {
@@ -4231,21 +5311,31 @@
         if (slider) slider.value = state.currentTime;
         const td = document.getElementById('time-display');
         if (td) td.textContent = formatTime(state.currentTime);
+        updateHeaderAndSummary();
         updateTelemetryCards();
         renderMap();
         renderShiftGraph();
-        showToast('スタート1分前 (T-01:00) へ戻しました');
       }
       updateCountdownUI();
     }
 
     function setTrailDuration(valStr) {
-      state.trailDurationSec = valStr === 'all' ? null : parseInt(valStr, 10);
-      const badge = document.getElementById('trail-badge');
-      if (badge) badge.textContent = state.trailDurationSec === null ? '全表示' : `直近 ${state.trailDurationSec}s`;
+      if (valStr === 'all' || valStr === null) {
+        state.trailDurationSec = null;
+      } else {
+        const parsed = parseInt(valStr, 10);
+        state.trailDurationSec = Number.isFinite(parsed) ? parsed : 60;
+      }
       document.querySelectorAll('#trail-range-row .chip-btn').forEach(b => {
-        b.classList.toggle('active', b.dataset.trail === valStr);
+        const match = state.trailDurationSec === null
+          ? b.dataset.trail === 'all'
+          : parseInt(b.dataset.trail, 10) === state.trailDurationSec;
+        b.classList.toggle('active', match);
       });
+      const badge = document.getElementById('trail-badge');
+      if (badge) {
+        badge.textContent = state.trailDurationSec === null ? '全表示' : `直近 ${state.trailDurationSec}s`;
+      }
       renderMap();
     }
 
@@ -4656,31 +5746,49 @@
         b.addEventListener('click', () => setColorMode(b.dataset.cmode));
       });
 
-      // ズームボタン
-      document.getElementById('zoom-in-btn').addEventListener('click', () => {
-        state.zoom = Math.min(state.maxZoom, state.zoom * 1.45);
-        updateZoomUI(); renderMap();
-      });
-      document.getElementById('zoom-out-btn').addEventListener('click', () => {
-        state.zoom = Math.max(state.minZoom, state.zoom / 1.45);
-        updateZoomUI(); renderMap();
-      });
-      document.getElementById('zoom-fit-btn').addEventListener('click', () => {
-        fitCourseToView(); renderMap();
+      // 全体を表示 / 非表示 一括チェックボックス
+      document.getElementById('toggle-all-boats-chk').addEventListener('change', (e) => {
+        if (isLiveWithoutLogger()) return;
+        if (e.target.checked) {
+          state.visibleBoatIds = new Set(state.boats.map(b => b.id));
+        } else {
+          state.visibleBoatIds.clear();
+        }
+        updateTelemetryCards();
+        renderMap();
       });
 
-      // 再生・タイムスライダー・倍速
+      // ズームボタン（＋ / − / 全体）
+      document.getElementById('zoom-in-btn').addEventListener('click', () => {
+        state.zoom = Math.min(state.maxZoom, state.zoom * 1.35);
+        updateZoomUI();
+        renderMap();
+      });
+      document.getElementById('zoom-out-btn').addEventListener('click', () => {
+        state.zoom = Math.max(state.minZoom, state.zoom / 1.35);
+        updateZoomUI();
+        renderMap();
+      });
+      document.getElementById('zoom-fit-btn').addEventListener('click', () => {
+        fitCourseToView();
+        renderMap();
+      });
+
+      // 下部再生・倍速・タイムスライダー操作
       document.getElementById('play-pause-btn').addEventListener('click', () => {
-        if (isLiveWithoutLogger()) {
-          showToast('LIVE中はロガー未接続のため再生できません');
-          return;
-        }
-        const endT = getActiveEndTime();
-        if (!state.isPlaying && state.currentTime >= endT) {
+        if (isLiveWithoutLogger()) return;
+        if (!state.isPlaying && state.currentTime >= getActiveEndTime()) {
           state.currentTime = state.simStartTime;
         }
         state.isPlaying = !state.isPlaying;
         document.getElementById('play-pause-btn').textContent = state.isPlaying ? '⏸' : '▶';
+      });
+      document.querySelectorAll('#speed-group .spd-btn').forEach(b => {
+        b.addEventListener('click', () => {
+          if (isLiveWithoutLogger()) return;
+          state.playbackSpeed = parseInt(b.dataset.spd, 10) || 1;
+          updateSpeedButtonsForSession();
+        });
       });
       document.getElementById('time-slider').addEventListener('input', (e) => {
         if (isLiveWithoutLogger()) return;
@@ -4691,30 +5799,67 @@
         renderMap();
         renderShiftGraph();
       });
-      document.querySelectorAll('#speed-group .spd-btn').forEach(b => {
-        b.addEventListener('click', () => {
-          const s = parseInt(b.dataset.spd, 10);
-          if (isLiveWithoutLogger() && s > 1) return;
-          state.playbackSpeed = s;
-          document.querySelectorAll('#speed-group .spd-btn').forEach(x => x.classList.toggle('active', x === b));
-        });
-      });
 
-      // 全艇 表示 / 非表示 一括チェック
-      document.getElementById('toggle-all-boats-chk').addEventListener('change', (e) => {
-        if (isLiveWithoutLogger()) { e.target.checked = false; return; }
-        if (e.target.checked) state.visibleBoatIds = new Set(state.boats.map(b => b.id));
-        else state.visibleBoatIds.clear();
-        updateTelemetryCards();
-        renderMap();
-      });
-
-      // バウ距離設定
+      // バウ距離設定（風・設定タブからは全ロガー一括適用）
       document.getElementById('bow-offset-input').addEventListener('input', (e) => {
-        setBowOffset(parseFloat(e.target.value));
+        setBowOffset(parseFloat(e.target.value), true);
       });
       document.querySelectorAll('#bow-preset-row .chip-btn').forEach(b => {
-        b.addEventListener('click', () => setBowOffset(parseFloat(b.dataset.bow)));
+        b.addEventListener('click', () => setBowOffset(parseFloat(b.dataset.bow), true));
+      });
+
+      // ロガー登録＆選手名簿タブのイベント
+      document.querySelectorAll('#logger-subview-switch .subview-btn').forEach(btn => {
+        btn.addEventListener('click', () => setLoggerSubView(btn.dataset.lview));
+      });
+      document.getElementById('unassign-all-loggers-btn').addEventListener('click', () => {
+        state.loggers.forEach(l => {
+          l.active = false;
+          l.sailorId = '';
+          l.sail = '';
+          l.skipper = '';
+        });
+        saveLoggerRegistry();
+        generateSimulationData({ penaltyDemo: state.simPenaltyMode, keepTime: true });
+        renderLoggersTab();
+        updateHeaderAndSummary();
+        updateTelemetryCards();
+        renderMap();
+        showToast('全ロガーを未割当（待機）にしました');
+      });
+      document.getElementById('add-logger-unit-btn').addEventListener('click', addNewLoggerUnit);
+      document.getElementById('add-sailor-btn').addEventListener('click', addNewSailorFromForm);
+      document.getElementById('copy-registry-btn').addEventListener('click', copyRegistryJson);
+      document.getElementById('toggle-import-registry-btn').addEventListener('click', () => {
+        const box = document.getElementById('import-registry-box');
+        if (box) box.style.display = box.style.display === 'none' ? 'flex' : 'none';
+      });
+      document.getElementById('apply-import-registry-btn').addEventListener('click', applyImportedRegistryJson);
+      document.getElementById('reset-registry-btn').addEventListener('click', (e) => {
+        const now = Date.now();
+        const btn = e.currentTarget;
+        if (now > state.resetConfirmUntil) {
+          state.resetConfirmUntil = now + 3500;
+          btn.textContent = '⚠ もう一度タップで初期化';
+          setTimeout(() => {
+            if (Date.now() >= state.resetConfirmUntil) {
+              btn.textContent = '↺ 初期データに戻す';
+            }
+          }, 3600);
+          return;
+        }
+        state.resetConfirmUntil = 0;
+        btn.textContent = '↺ 初期データに戻す';
+        state.sailors = JSON.parse(JSON.stringify(DEFAULT_SAILORS));
+        state.loggers = createDefaultLoggers(state.sailors);
+        saveLoggerRegistry();
+        generateSimulationData({ penaltyDemo: state.simPenaltyMode, keepTime: true });
+        renderLoggersTab();
+        updateHeaderAndSummary();
+        updateTelemetryCards();
+        renderMap();
+        renderShiftGraph();
+        showToast('ロガー割当と選手名簿を初期状態に戻しました');
       });
 
       // スタートタイマー設定（15/10/5/3分 + フリー秒）
@@ -4926,11 +6071,13 @@
       try {
         // 画面サイズに応じた初期パネル表示（PCは開く、狭いスマホは海面優先で閉じる）
         setPanelOpen(window.innerWidth > 768);
+        initLoggerRegistry();
         generateSimulationData({ penaltyDemo: false });
         renderMarksTab();
+        renderLoggersTab();
         initInteractions();
         bindEvents();
-        setBowOffset(state.bowOffsetM);
+        setBowOffset(state.bowOffsetM, false);
         setStartTimerConfig(3, 10);    // デフォルト3分＋10秒（03:10）
         setRecallRule('360', { silent: true }); // デフォルト解消法 360°
         setTrailDuration('60');        // デフォルト航跡60s
