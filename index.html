@@ -744,6 +744,52 @@
       color: var(--accent);
     }
 
+    /* ライブ解析内のモード切替バー（スタート / レース） */
+    .live-mode-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+    }
+
+    .live-mode-title {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--text-sub);
+      white-space: nowrap;
+    }
+
+    .live-mode-group {
+      display: inline-flex;
+      gap: 4px;
+      padding: 2px;
+      border-radius: 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+    }
+
+    .live-mode-btn {
+      padding: 5px 12px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: var(--text-sub);
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+
+    .live-mode-btn.active {
+      background: var(--accent);
+      color: #051629;
+    }
+
     /* ライブ解析の全体表示 / 非表示バー */
     .boat-filter-bar {
       display: flex;
@@ -902,6 +948,12 @@
       color: var(--orange);
       border-color: rgba(251, 146, 60, 0.6);
       background: rgba(251, 146, 60, 0.14);
+    }
+
+    .boat-badge.clr {
+      color: var(--accent);
+      border-color: rgba(56, 189, 248, 0.55);
+      background: rgba(56, 189, 248, 0.16);
     }
 
     .boat-metrics {
@@ -1414,15 +1466,27 @@
           <div id="session-menu" class="session-menu">
             <button class="session-opt" data-session="live" type="button">
               <span class="session-opt-title"><span style="color:var(--green);">●</span> LIVE（本日）</span>
-              <span class="session-opt-sub">ロガー受信待機（1x固定・艇非表示）</span>
-            </button>
-            <button class="session-opt" data-session="history_r1" type="button">
-              <span class="session-opt-title"><span style="color:var(--accent);">●</span> R1 履歴 (10:15)</span>
-              <span class="session-opt-sub">保存済みログ再生（全10艇）</span>
+              <span class="session-opt-sub">ロガー受信待機（初期：走り）</span>
             </button>
             <button class="session-opt active" data-session="demo" type="button">
-              <span class="session-opt-title"><span style="color:var(--yellow);">●</span> レースデモ (10艇)</span>
-              <span class="session-opt-sub">模擬ヨットレース（風下-5%・M1差）</span>
+              <span class="session-opt-title"><span style="color:var(--yellow);">●</span> レースデモ① (OCSそのまま)</span>
+              <span class="session-opt-sub">現行10艇レース（点滅継続・自動:レース）</span>
+            </button>
+            <button class="session-opt" data-session="demo_penalty" type="button">
+              <span class="session-opt-title"><span style="color:var(--orange);">●</span> レースデモ② (ペナルティ履行)</span>
+              <span class="session-opt-sub">JPN 3550 引き返し再スタート・点滅解消</span>
+            </button>
+            <button class="session-opt" data-session="history_r1" type="button">
+              <span class="session-opt-title"><span style="color:var(--accent);">●</span> R1 履歴 (10:15 レース)</span>
+              <span class="session-opt-sub">保存済みレースログ（自動:レース）</span>
+            </button>
+            <button class="session-opt" data-session="history_start" type="button">
+              <span class="session-opt-title"><span style="color:var(--purple);">●</span> スタート練習 履歴</span>
+              <span class="session-opt-sub">RC・Pinスタート記録（自動:スタート）</span>
+            </button>
+            <button class="session-opt" data-session="history_run" type="button">
+              <span class="session-opt-title"><span style="color:var(--text-main);">●</span> 走り練習 履歴</span>
+              <span class="session-opt-sub">フリー帆走ログ（自動:走り）</span>
             </button>
           </div>
         </div>
@@ -1522,6 +1586,15 @@
 
         <!-- タブ1：ライブ解析 -->
         <div id="tab-live" class="tab-body active">
+          <!-- ライブ解析での スタート / レース モード切替バー -->
+          <div class="live-mode-bar">
+            <span class="live-mode-title">モード切替 <span id="live-mode-sub" style="font-weight:800; font-size:10px; color:var(--accent);">(レース)</span></span>
+            <div class="live-mode-group" id="live-mode-group" role="group" aria-label="ライブ解析モード切替">
+              <button class="live-mode-btn" data-livemode="start" type="button">スタート</button>
+              <button class="live-mode-btn active" data-livemode="race" type="button">レース</button>
+            </div>
+          </div>
+
           <div class="shift-summary-box">
             <div>
               <div class="ss-label">基準風軸</div>
@@ -1749,9 +1822,20 @@
       FB:  { id: 'FB',  label: 'FB',  x:  16, y: 392, color: '#34d399', shape: 'square', active: true }
     };
 
+    // セッション定義（過去データ・デモ再生時の自動ハイライト用記録モードを含む）
+    const SESSION_META = {
+      live:          { label: 'LIVE (本日)',            recordedMode: 'run',   penaltyDemo: false, initTime: 0,   isDemoStyle: false, toast: 'LIVE受信モード：初期モード「走り」（ロガー未接続）' },
+      demo:          { label: 'レースデモ① (10艇)',      recordedMode: 'race',  penaltyDemo: false, initTime: -15, isDemoStyle: true,  toast: 'レースデモ①（OCS未履行・点滅継続）を再生中' },
+      demo_penalty:  { label: 'レースデモ② (履行)',      recordedMode: 'race',  penaltyDemo: true,  initTime: -12, isDemoStyle: true,  toast: 'レースデモ②：JPN 3550 がOCS後に引き返してペナルティ履行・点滅解消します' },
+      history_r1:    { label: 'R1 履歴 (10:15)',        recordedMode: 'race',  penaltyDemo: true,  initTime: -15, isDemoStyle: true,  toast: 'R1履歴ログを読み込みました（海面パネル：レース自動選択）' },
+      history_start: { label: 'スタート履歴',            recordedMode: 'start', penaltyDemo: true,  initTime: -20, isDemoStyle: true,  toast: 'スタート練習ログを読み込みました（海面パネル：スタート自動選択）' },
+      history_run:   { label: '走り履歴',               recordedMode: 'run',   penaltyDemo: false, initTime: 25,  isDemoStyle: true,  toast: '走り練習ログを読み込みました（海面パネル：走り自動選択）' }
+    };
+
     const state = {
       appMode: 'race',           // 'run' | 'start' | 'race'
-      sessionMode: 'demo',       // 'live' | 'history_r1' | 'demo'
+      sessionMode: 'demo',       // SESSION_META のキー
+      simPenaltyMode: false,     // true のとき JPN 3550 がリコール解消（ペナルティ履行）を実施
       colorMode: 'axis',         // 'axis' | 'sog' | 'boat'
       baseWindDir: 0,            // 基準風軸（°、0=北）
       baseTackAngle: 45,         // 基準タック角（°）
@@ -1994,6 +2078,7 @@
      * 10艇の模擬レースデータを物理モデル付きで生成
      * ・スタート1分前（T-60s）からのライン上停船待機＆加速
      * ・JPN 3550 をやや早出（OCS）させて黄色点滅を確認可能
+     * ・options.penaltyDemo === true の場合は JPN 3550 がスタート後にプレスタート側へ引き返して再スタート（ペナルティ履行）
      * ・風下ブランケットによる艇速 -5%（抜けると回復）
      * ・Leg 1 / Leg 4 は最大4タックまでのクリーンなレイラインロック
      * ・M1回航順位に応じて1順位あたり -0.5% の艇速差
@@ -2001,7 +2086,12 @@
      * ・4S/4Pはどちらもマーク風下側を通るタイトV字回航
      * ・FP/FB通過後は真風上へ行かず左右の待機海域へ減速散開（C1〜C4表示なし）
      */
-    function generateSimulationData() {
+    function generateSimulationData(options = {}) {
+      const enablePenaltyClear = Boolean(options.penaltyDemo);
+      state.simPenaltyMode = enablePenaltyClear;
+      const prevVisible = new Set(state.visibleBoatIds);
+      const hadBoatsBefore = state.boats.length > 0;
+
       const dt = 0.5;
       const startT = -60;
       const maxSimT = 520;
@@ -2116,7 +2206,7 @@
         hdg: 342 + (idx % 3) * 3,
         sogKt: 0.14,
         tack: -1, // -1: スターボード(-45°), +1: ポート(+45°)
-        leg: 0,   // 0:プレスタート, 1:Leg1上り, 2:M1回航, 3:Leg2リーチ, 4:M2回航, 5:Leg3下り, 6:ゲート回航, 7:Leg4上り, 8:フィニッシュ後散開
+        leg: 0,   // 0:プレスタート, 0.5:OCS引き返し中, 1:Leg1上り, 2:M1回航, 3:Leg2リーチ, 4:M2回航, 5:Leg3下り, 6:ゲート回航, 7:Leg4上り, 8:フィニッシュ後散開
         wpIdx: 0,
         tackCount: 0,
         lastTackT: -999,
@@ -2126,6 +2216,10 @@
         m1Rank: null,
         finishTime: null,
         startCrossT: null,
+        enableRecallReturn: enablePenaltyClear && r.id === 'JPN3550',
+        recallPhase: 0,
+        recallWpts: [],
+        recallWpIdx: 0,
         path: [],
         wpts: []
       }));
@@ -2218,7 +2312,38 @@
                 rn.nextPlanIdx = 0;
               }
             }
+          } else if (rn.leg === 0.5) {
+            // リコール（OCS）ペナルティー履行：ベアアウェイしてスタートラインのプレスタート側へ完全に戻り、ポートタックで再スタート
+            const rwp = rn.recallWpts[rn.recallWpIdx];
+            const mv = moveTowardsPoint(rn.x, rn.y, rwp.x, rwp.y);
+            targetHdg = mv.bearing;
+            targetKt = (rn.recallWpIdx === 0 ? m.baseDownKt * 0.96 : m.baseUpKt * 0.92) * blanketFactor;
+            if (mv.dist < 3.0) {
+              rn.recallWpIdx++;
+              if (rn.recallWpIdx >= rn.recallWpts.length) {
+                rn.recallPhase = 2;
+                rn.leg = 1;
+                rn.tack = 1; // クリアウインドのポートタック(045°)で再スタート
+                rn.tackCount = 0;
+                rn.lastTackT = t;
+                rn.laylineLocked = false;
+                rn.nextPlanIdx = 0;
+              }
+            }
           } else if (rn.leg === 1) {
+            // ペナルティー履行デモ時：スタート3.5秒後にX旗（個別リコール）を認識してライン下へ引き返す
+            if (rn.enableRecallReturn && rn.recallPhase === 0 && t >= 3.5) {
+              rn.recallPhase = 1;
+              rn.leg = 0.5;
+              rn.recallWpts = [
+                { x: -17.0, y: -4.6 }, // スタートライン(y=0)より十分風下へベアアウェイして完全復帰
+                { x: -12.5, y: -4.2 }  // ライン下で滑らかにポートクローズへラフアップ
+              ];
+              rn.recallWpIdx = 0;
+              const mvR = moveTowardsPoint(rn.x, rn.y, rn.recallWpts[0].x, rn.recallWpts[0].y);
+              targetHdg = mvR.bearing;
+              targetKt = m.baseDownKt * 0.95;
+            } else {
             // Leg 1: スタート → M1（最大4タック、レイラインロック厳守）
             const tx = m1.x + 8.5;
             const ty = m1.y + 1.5;
@@ -2278,6 +2403,7 @@
                 m1Counter++;
                 rn.m1Rank = m1Counter;
               }
+            }
             }
           } else if (rn.leg === 2) {
             // M1外側回航
@@ -2420,7 +2546,7 @@
           }
 
           // スムーズな回頭＆加減速
-          const maxTurn = (rn.leg === 2 || rn.leg === 4 || rn.leg === 6) ? 14 : 9.5;
+          const maxTurn = (rn.leg === 0.5 || rn.leg === 2 || rn.leg === 4 || rn.leg === 6) ? 14 : 9.5;
           rn.hdg = steerAngle(rn.hdg, targetHdg, maxTurn);
           const accelRate = rn.leg === 0 ? 0.35 : 0.24;
           rn.sogKt += (targetKt - rn.sogKt) * accelRate;
@@ -2436,10 +2562,11 @@
 
           // 基準軸偏差（上り時は目標タック角からのリフト+/ヘッダー-）
           const tackDir = angleDiff(rn.hdg, lw) >= 0 ? 1 : -1;
-          const idealHdg = (rn.leg === 3 || rn.leg === 5 || rn.leg === 6 || rn.leg === 8)
+          const isNonUpwind = (rn.leg === 0.5 || rn.leg === 3 || rn.leg === 5 || rn.leg === 6 || rn.leg === 8);
+          const idealHdg = isNonUpwind
             ? rn.hdg
             : normalizeDeg(state.baseWindDir + tackDir * state.baseTackAngle);
-          const axisDev = (rn.leg === 3 || rn.leg === 5 || rn.leg === 6 || rn.leg === 8)
+          const axisDev = isNonUpwind
             ? 0
             : (tackDir === 1 ? angleDiff(idealHdg, rn.hdg) : angleDiff(rn.hdg, idealHdg));
 
@@ -2503,11 +2630,15 @@
         color: rn.meta.color,
         m1Rank: rn.m1Rank,
         finishTime: rn.finishTime,
-        path: rn.path
+        path: rn.path.filter(p => p.t <= state.simEndTime)
       }));
 
-      // 初期表示時は全艇チェックON
-      state.visibleBoatIds = new Set(state.boats.map(b => b.id));
+      // 初期表示時は全艇チェックON（既にユーザーが絞り込み済みの場合は選択状態を維持）
+      if (!hadBoatsBefore || prevVisible.size === 0 || prevVisible.size === state.boats.length) {
+        state.visibleBoatIds = new Set(state.boats.map(b => b.id));
+      } else {
+        state.visibleBoatIds = new Set(state.boats.filter(b => prevVisible.has(b.id)).map(b => b.id));
+      }
       state.shiftTimeline = shiftTimeline.filter(s => s.t <= state.simEndTime);
 
       // スライダー上限更新
@@ -2549,72 +2680,183 @@
     }
 
     /**
-     * バウ距離補正と現在のRC/Pin座標をもとにスタートライン通過秒数を算出
+     * バウ距離補正・スターン位置・現在のRC/Pin座標をもとに、
+     * 時刻 tNow における各艇のOCS状態・ペナルティー履行（プレスタート側完全復帰）・通過秒数を一括判定する
      */
-    function getStartCrossTime(boat) {
+    function getBoatStartState(boat, tNow) {
       const path = boat.path;
+      if (!path || !path.length) {
+        return { isOcsNow: false, wasOcsAtStart: false, penaltyCleared: false, penaltyClearedT: null, crossT: null, initialOcsCrossT: null };
+      }
+      const ptNow = getBoatPointAt(boat, tNow);
+      const bowDistNow = ptNow ? getStartLineDistance(ptNow.x, ptNow.y, ptNow.hdg, state.bowOffsetM) : 10;
+
+      // 1. スタート信号前 (tNow < 0)
+      if (tNow < 0) {
+        const isOcsNow = (state.appMode !== 'run' && !isLiveWithoutLogger()) && (bowDistNow < 0);
+        let crossT = null;
+        for (let i = 1; i < path.length; i++) {
+          const p0 = path[i - 1], p1 = path[i];
+          if (p0.t > tNow) break;
+          if (p1.t < -30) continue;
+          const d0 = getStartLineDistance(p0.x, p0.y, p0.hdg, state.bowOffsetM);
+          const d1 = getStartLineDistance(p1.x, p1.y, p1.hdg, state.bowOffsetM);
+          if (d0 >= 0 && d1 < 0) {
+            const frac = d0 / Math.max(0.0001, d0 - d1);
+            const ct = p0.t + (p1.t - p0.t) * frac;
+            if (ct <= tNow) crossT = ct;
+          }
+        }
+        return {
+          isOcsNow,
+          wasOcsAtStart: isOcsNow,
+          penaltyCleared: false,
+          penaltyClearedT: null,
+          crossT: isOcsNow ? crossT : null,
+          initialOcsCrossT: crossT
+        };
+      }
+
+      // 2. スタート信号時点 (T = 0) のOCS判定
+      const pt0 = getBoatPointAt(boat, 0);
+      const bowDist0 = pt0 ? getStartLineDistance(pt0.x, pt0.y, pt0.hdg, state.bowOffsetM) : 10;
+      const wasOcsAtStart = bowDist0 < 0;
+
+      if (!wasOcsAtStart) {
+        let crossT = null;
+        for (let i = 1; i < path.length; i++) {
+          const p0 = path[i - 1], p1 = path[i];
+          if (p1.t < 0) continue;
+          if (p0.t > Math.min(tNow, 60)) break;
+          const d0 = getStartLineDistance(p0.x, p0.y, p0.hdg, state.bowOffsetM);
+          const d1 = getStartLineDistance(p1.x, p1.y, p1.hdg, state.bowOffsetM);
+          if (d0 >= 0 && d1 < 0) {
+            const frac = d0 / Math.max(0.0001, d0 - d1);
+            const ct = p0.t + (p1.t - p0.t) * frac;
+            if (ct >= 0 && ct <= tNow) {
+              crossT = ct;
+              break;
+            }
+          }
+        }
+        return {
+          isOcsNow: false,
+          wasOcsAtStart: false,
+          penaltyCleared: false,
+          penaltyClearedT: null,
+          crossT,
+          initialOcsCrossT: null
+        };
+      }
+
+      // 3. T = 0 で OCS だった艇：初期フライング時刻と、ペナルティー履行（艇全体のプレスタート側復帰）＆再スタート通過を検出
+      let initialOcsCrossT = null;
       for (let i = 1; i < path.length; i++) {
-        const p0 = path[i - 1];
-        const p1 = path[i];
-        if (p1.t < -30 || p0.t > 45) continue;
-        const d0 = getStartLineDistance(p0.x, p0.y, p0.hdg);
-        const d1 = getStartLineDistance(p1.x, p1.y, p1.hdg);
+        const p0 = path[i - 1], p1 = path[i];
+        if (p0.t > 0) break;
+        if (p1.t < -30) continue;
+        const d0 = getStartLineDistance(p0.x, p0.y, p0.hdg, state.bowOffsetM);
+        const d1 = getStartLineDistance(p1.x, p1.y, p1.hdg, state.bowOffsetM);
         if (d0 >= 0 && d1 < 0) {
           const frac = d0 / Math.max(0.0001, d0 - d1);
-          return p0.t + (p1.t - p0.t) * frac;
+          initialOcsCrossT = p0.t + (p1.t - p0.t) * frac;
         }
       }
-      return null;
+
+      const hullLenM = Math.max(2.35, state.bowOffsetM + 1.15);
+      const sternOffsetM = hullLenM - state.bowOffsetM;
+      let penaltyClearedT = null;
+      let restartCrossT = null;
+
+      for (let i = 1; i < path.length; i++) {
+        const p1 = path[i];
+        if (p1.t <= 0) continue;
+        if (p1.t > Math.min(tNow, 95)) break;
+
+        if (penaltyClearedT === null) {
+          const dBow = getStartLineDistance(p1.x, p1.y, p1.hdg, state.bowOffsetM);
+          const dStern = getStartLineDistance(p1.x, p1.y, p1.hdg, -sternOffsetM);
+          // バウとスターンの両方が完全にスタートラインのプレスタート側へ戻った瞬間にペナルティー履行完了
+          if (dBow >= 0.15 && dStern >= 0.15) {
+            penaltyClearedT = p1.t;
+          }
+        } else if (restartCrossT === null) {
+          const p0 = path[i - 1];
+          const d0 = getStartLineDistance(p0.x, p0.y, p0.hdg, state.bowOffsetM);
+          const d1 = getStartLineDistance(p1.x, p1.y, p1.hdg, state.bowOffsetM);
+          if (d0 >= 0 && d1 < 0) {
+            const frac = d0 / Math.max(0.0001, d0 - d1);
+            const ct = p0.t + (p1.t - p0.t) * frac;
+            if (ct <= tNow) restartCrossT = ct;
+          }
+        }
+      }
+
+      const penaltyCleared = penaltyClearedT !== null && tNow >= penaltyClearedT;
+      const isOcsNow = (state.appMode !== 'run' && !isLiveWithoutLogger()) && !penaltyCleared;
+
+      return {
+        isOcsNow,
+        wasOcsAtStart: true,
+        penaltyCleared,
+        penaltyClearedT,
+        crossT: penaltyCleared ? restartCrossT : initialOcsCrossT,
+        initialOcsCrossT
+      };
     }
 
     /**
      * スタート加速評価（30秒以内）
-     * 'target': 目標艇速（自動上位95%または手動kt）に最初に到達した秒数
-     * 'peak'  : 加速が2秒連続で頭打ちになった最初の秒数
+     * ペナルティー履行して再スタートした艇は、再スタート通過以降の立ち上がりを評価
      */
     function getStartAccelMetric(boat, tNow) {
-      const limitT = Math.min(30, Math.max(0, tNow));
       if (tNow < 0) return { label: '---', done: false, status: 'wait' };
+      const st = getBoatStartState(boat, tNow);
+      if (st.penaltyCleared && st.crossT === null) {
+        return { label: '再スタート中', done: false, status: 'measuring' };
+      }
+      const baseT = (st.penaltyCleared && st.crossT !== null) ? st.crossT : 0;
+      const windowEnd = baseT + 30;
+      const limitT = Math.min(windowEnd, Math.max(baseT, tNow));
 
       if (state.startAccelMethod === 'target') {
         const tgt = getEffectiveTargetSog();
         for (const p of boat.path) {
-          if (p.t < 0) continue;
+          if (p.t < baseT) continue;
           if (p.t > limitT) break;
           if (p.sog >= tgt) {
+            const dtReach = Math.max(0, p.t - baseT);
             return {
-              label: p.t <= 0.1 ? '0.0s' : `+${p.t.toFixed(1)}s`,
+              label: dtReach <= 0.1 ? '0.0s' : `+${dtReach.toFixed(1)}s`,
               done: true,
               status: 'reached'
             };
           }
         }
-        return tNow >= 30
+        return tNow >= windowEnd
           ? { label: '未達', done: true, status: 'miss' }
           : { label: '計測中', done: false, status: 'measuring' };
       } else {
         // ② 加速ピーク頭打ち：2秒間で増加 < 0.05kt を2秒連続満たした最初の瞬間
         let flatStreak = 0;
-        let peakSog = 0;
-        const startIdx = boat.path.findIndex(p => p.t >= 0);
+        const startIdx = boat.path.findIndex(p => p.t >= baseT);
         if (startIdx < 0) return { label: '---', done: false, status: 'wait' };
         for (let i = startIdx; i < boat.path.length; i++) {
           const p = boat.path[i];
           if (p.t > limitT) break;
-          peakSog = Math.max(peakSog, p.sog);
-          if (p.t < 2.0 || i < 4) continue;
-          const prev = boat.path[i - 4]; // 約2秒前
+          if (p.t - baseT < 2.0 || i < 4) continue;
+          const prev = boat.path[i - 4];
           const gain = p.sog - prev.sog;
           if (p.sog >= 2.2 && gain < 0.05) {
             flatStreak += 0.5;
             if (flatStreak >= 2.0) {
-              return { label: `+${p.t.toFixed(1)}s`, done: true, status: 'reached' };
+              return { label: `+${(p.t - baseT).toFixed(1)}s`, done: true, status: 'reached' };
             }
           } else {
             flatStreak = 0;
           }
         }
-        return tNow >= 30
+        return tNow >= windowEnd
           ? { label: '未確定', done: true, status: 'miss' }
           : { label: '計測中', done: false, status: 'measuring' };
       }
@@ -2622,13 +2864,7 @@
 
     function isBoatOcs(boat, tNow) {
       if (state.appMode === 'run' || isLiveWithoutLogger()) return false;
-      const crossT = getStartCrossTime(boat);
-      if (crossT !== null && crossT < 0 && tNow >= crossT) return true;
-      if (tNow < 0) {
-        const pt = getBoatPointAt(boat, tNow);
-        if (pt && getStartLineDistance(pt.x, pt.y, pt.hdg) < 0) return true;
-      }
-      return false;
+      return getBoatStartState(boat, tNow).isOcsNow;
     }
 
     function hasAnyOcsBoat(tNow) {
@@ -2647,16 +2883,17 @@
       const entries = getActiveBoats().map(boat => {
         const pt = getBoatPointAt(boat, tNow);
         if (!pt) return null;
-        const crossT = getStartCrossTime(boat);
+        const startState = getBoatStartState(boat, tNow);
+        const crossT = startState.crossT;
         const startDist = getStartLineDistance(pt.x, pt.y, pt.hdg);
-        const ocs = isBoatOcs(boat, tNow);
+        const ocs = startState.isOcsNow;
         const proj = pt.x * ux + pt.y * uy;
 
-        // 簡易レース進捗スコア（順位表示用）
+        // 簡易レース進捗スコア（順位表示用：引き返し中 leg < 1 の艇はスタート前後扱い）
         let score = 0;
         if (boat.finishTime !== null && tNow >= boat.finishTime) {
           score = 10000 - boat.finishTime;
-        } else if (state.appMode === 'start' || pt.leg === 0) {
+        } else if (state.appMode === 'start' || pt.leg < 1) {
           score = 100 - startDist;
         } else {
           score = pt.leg * 1000;
@@ -2665,7 +2902,7 @@
           else if (pt.leg === 5) score -= Math.hypot(pt.x, pt.y - state.marks['4S'].y);
         }
 
-        return { boat, pt, crossT, startDist, ocs, score };
+        return { boat, pt, crossT, startDist, ocs, startState, score };
       }).filter(Boolean);
 
       entries.sort((a, b) => b.score - a.score);
@@ -3000,7 +3237,7 @@
 
           let col = boat.color;
           if (state.colorMode === 'axis') {
-            col = (p1.leg === 3 || p1.leg === 5 || p1.leg === 6 || p1.leg === 8)
+            col = (p1.leg === 0.5 || p1.leg === 3 || p1.leg === 5 || p1.leg === 6 || p1.leg === 8)
               ? '#e2e8f0'
               : getDevColor(p1.axisDev);
           } else if (state.colorMode === 'sog') {
@@ -3416,7 +3653,7 @@
       const seenIds = new Set();
 
       rankings.forEach(entry => {
-        const { boat, pt, crossT, startDist, ocs, rank } = entry;
+        const { boat, pt, crossT, startDist, ocs, startState, rank } = entry;
         seenIds.add(boat.id);
         let card = existingCards.get(boat.id);
 
@@ -3468,21 +3705,34 @@
         card.querySelector('.boat-rank').textContent = `#${rank}`;
         card.querySelector('.boat-sail').classList.toggle('ocs-blink', ocs);
 
-        // バッジ判定
+        // バッジ判定（ペナルティー引き返し中・履行完了・リコール解消にも対応）
         const badge = card.querySelector('.boat-badge');
         badge.className = 'boat-badge';
         if (boat.finishTime !== null && state.currentTime >= boat.finishTime) {
           badge.textContent = 'フィニッシュ';
           badge.classList.add('fin');
         } else if (ocs) {
-          badge.textContent = state.currentTime < 0 ? 'OCS警告' : 'OCS';
+          if (state.currentTime < 0) badge.textContent = 'OCS警告';
+          else if (pt.leg === 0.5) badge.textContent = 'OCS (引き返し)';
+          else badge.textContent = 'OCS';
           badge.classList.add('ocs');
+        } else if (startState && startState.penaltyCleared && crossT === null) {
+          badge.textContent = 'ペナルティ履行';
+          badge.classList.add('clr');
         } else if (state.appMode === 'start') {
-          const acc = getStartAccelMetric(boat, state.currentTime);
-          if (acc.status === 'reached') { badge.textContent = '加速完了'; badge.classList.add('ok'); }
-          else if (acc.status === 'measuring') { badge.textContent = '加速計測中'; badge.classList.add('ok'); }
-          else if (acc.status === 'miss') { badge.textContent = acc.label; badge.classList.add('blk'); }
-          else { badge.textContent = 'スタート前'; }
+          if (startState && startState.penaltyCleared) {
+            badge.textContent = 'リコール解消';
+            badge.classList.add('ok');
+          } else {
+            const acc = getStartAccelMetric(boat, state.currentTime);
+            if (acc.status === 'reached') { badge.textContent = '加速完了'; badge.classList.add('ok'); }
+            else if (acc.status === 'measuring') { badge.textContent = '加速計測中'; badge.classList.add('ok'); }
+            else if (acc.status === 'miss') { badge.textContent = acc.label; badge.classList.add('blk'); }
+            else { badge.textContent = 'スタート前'; }
+          }
+        } else if (startState && startState.penaltyCleared && crossT !== null && state.currentTime <= crossT + 20) {
+          badge.textContent = 'リコール解消';
+          badge.classList.add('ok');
         } else if (pt.blanket) {
           badge.textContent = 'ブランケット';
           badge.classList.add('blk');
@@ -3510,8 +3760,10 @@
         if (state.appMode === 'start') {
           l1.textContent = 'スタート距離'; v1.innerHTML = startDistStr;
           l2.textContent = '通過秒数';
-          if (crossT !== null && state.currentTime >= crossT) {
-            v2.innerHTML = `<span style="color:${crossT < 0 ? 'var(--red)' : 'var(--green)'};">${crossT >= 0 ? '+' : ''}${crossT.toFixed(1)}s</span>`;
+          if (startState && startState.penaltyCleared && crossT === null) {
+            v2.innerHTML = `<span style="color:var(--accent);">再スタート</span>`;
+          } else if (crossT !== null && state.currentTime >= crossT) {
+            v2.innerHTML = `<span style="color:${ocs ? 'var(--red)' : 'var(--green)'};">${crossT >= 0 ? '+' : ''}${crossT.toFixed(1)}s</span>`;
           } else {
             v2.textContent = '---';
           }
@@ -3778,35 +4030,58 @@
     }
 
     function setSessionMode(mode) {
+      const meta = SESSION_META[mode] || SESSION_META.demo;
       state.sessionMode = mode;
       document.querySelectorAll('.session-opt').forEach(o => o.classList.toggle('active', o.dataset.session === mode));
+
       const lbl = document.getElementById('session-label');
       const sBtn = document.getElementById('session-btn');
-      if (mode === 'live') {
-        lbl.textContent = 'LIVE (本日)';
-        sBtn.classList.remove('demo');
-        showToast('LIVE受信モード：ロガー未接続のため艇は非表示です');
-      } else if (mode === 'history_r1') {
-        lbl.textContent = 'R1 履歴 (10:15)';
-        sBtn.classList.add('demo');
-        showToast('R1履歴ログを読み込みました');
-      } else {
-        lbl.textContent = 'レースデモ (10艇)';
-        sBtn.classList.add('demo');
-        showToast('10艇模擬レースデモを表示中');
+      if (lbl) lbl.textContent = meta.label;
+      if (sBtn) sBtn.classList.toggle('demo', meta.isDemoStyle);
+
+      // デモデータ種別（OCSそのまま / ペナルティ履行）が異なる場合は航跡データを再生成
+      if (mode !== 'live' && state.simPenaltyMode !== meta.penaltyDemo) {
+        generateSimulationData({ penaltyDemo: meta.penaltyDemo });
       }
+
+      if (mode !== 'live') {
+        state.currentTime = meta.initTime;
+        state.isPlaying = true;
+        const slider = document.getElementById('time-slider');
+        if (slider) slider.value = state.currentTime;
+      }
+
+      // 過去データ（デモ含む）の記録モードに合わせて海面パネル（走り / スタート / レース）を自動ハイライト
+      setAppMode(meta.recordedMode, { resetView: true });
       updateSpeedButtonsForSession();
       updateHeaderAndSummary();
       updateTelemetryCards();
       renderMap();
       renderShiftGraph();
+      showToast(meta.toast);
     }
 
-    function setAppMode(mode) {
-      state.appMode = mode;
+    function syncModeHighlightUI() {
+      // 1. 海面パネル左上の「走り / スタート / レース」ハイライト同期
       document.querySelectorAll('#app-mode-group .seg-btn').forEach(b => {
-        b.classList.toggle('active', b.dataset.appmode === mode);
+        b.classList.toggle('active', b.dataset.appmode === state.appMode);
       });
+      // 2. ライブ解析タブ内の「スタート / レース」ボタン同期
+      document.querySelectorAll('#live-mode-group .live-mode-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.livemode === state.appMode);
+      });
+      const sub = document.getElementById('live-mode-sub');
+      if (sub) {
+        sub.textContent = state.appMode === 'race'
+          ? '(レース)'
+          : (state.appMode === 'start' ? '(スタート)' : '(走り・標準)');
+      }
+    }
+
+    function setAppMode(mode, options = {}) {
+      const { resetView = false } = options;
+      state.appMode = mode;
+      syncModeHighlightUI();
       const slider = document.getElementById('time-slider');
       if (slider) slider.max = getActiveEndTime();
       if (mode === 'start' && state.currentTime > 60) {
@@ -3816,7 +4091,10 @@
       if (!isLiveWithoutLogger()) {
         document.getElementById('time-display').textContent = formatTime(state.currentTime);
       }
-      fitCourseToView();
+      // 拡大観察中（zoom > 1.05）にライブ解析でモードを切り替えた場合はズーム位置を維持
+      if (resetView || state.zoom <= 1.05) {
+        fitCourseToView();
+      }
       updateHeaderAndSummary();
       updateTelemetryCards();
       renderMap();
@@ -4077,14 +4355,24 @@
       document.getElementById('fullscreen-btn').addEventListener('click', () => {
         state.fullscreenMap = !state.fullscreenMap;
         document.getElementById('app-shell').classList.toggle('fullscreen-map', state.fullscreenMap);
-        document.getElementById('fullscreen-btn').textContent = state.fullscreenMap ? '✕ 元に戻す' : '⛶ 全画面';
-        if (state.fullscreenMap) setPanelOpen(false);
-        setTimeout(() => { resizeCanvases(); fitCourseToView(); renderMap(); }, 40);
+        document.getElementById('fullscreen-btn').textContent = state.fullscreenMap ? '✕ 通常表示' : '⛶ 全画面';
+        if (state.fullscreenMap && window.innerWidth <= 768) {
+          setPanelOpen(false);
+        }
+        setTimeout(resizeCanvases, 30);
       });
 
-      // 運用モード / カラーモード
+      // 運用モード（海面パネル & ライブ解析タブ内の切替を双方向連動）
       document.querySelectorAll('#app-mode-group .seg-btn').forEach(b => {
         b.addEventListener('click', () => setAppMode(b.dataset.appmode));
+      });
+      document.querySelectorAll('#live-mode-group .live-mode-btn').forEach(b => {
+        b.addEventListener('click', () => {
+          const targetMode = b.dataset.livemode;
+          // 既にONのモードを再タップした場合は解除してデフォルトの「走り」に戻す
+          const nextMode = state.appMode === targetMode ? 'run' : targetMode;
+          setAppMode(nextMode);
+        });
       });
       document.querySelectorAll('#color-mode-group .seg-btn').forEach(b => {
         b.addEventListener('click', () => setColorMode(b.dataset.cmode));
@@ -4236,7 +4524,7 @@
       // マーク初期化
       document.getElementById('reset-marks-btn').addEventListener('click', () => {
         state.marks = JSON.parse(JSON.stringify(DEFAULT_MARKS));
-        generateSimulationData();
+        generateSimulationData({ penaltyDemo: state.simPenaltyMode });
         renderMarksTab();
         fitCourseToView();
         updateHeaderAndSummary();
@@ -4355,13 +4643,14 @@
       try {
         // 画面サイズに応じた初期パネル表示（PCは開く、狭いスマホは海面優先で閉じる）
         setPanelOpen(window.innerWidth > 768);
-        generateSimulationData();
+        generateSimulationData({ penaltyDemo: false });
         renderMarksTab();
         initInteractions();
         bindEvents();
         setBowOffset(state.bowOffsetM);
         setStartTimerConfig(3, 0);     // デフォルト3分＋0秒
         setTrailDuration('60');        // デフォルト航跡60s
+        syncModeHighlightUI();
         updateSpeedButtonsForSession();
         resizeCanvases();
         fitCourseToView();
